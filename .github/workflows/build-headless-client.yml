@@ -1,0 +1,74 @@
+name: Build headless client for vG-421WD router
+
+on:
+  push:
+    paths:
+      - "HeadlessClient/**"
+      - ".github/workflows/build-headless-client.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      ZIG_CACHE_KEY: DataNRO-HeadlessClient-Zig-Cache
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Zig
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
+      - name: Cache Zig global cache (musl + libc++)
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/zig
+          key: DataNRO-HeadlessClient-Zig-Cache
+
+      - name: Build
+        working-directory: HeadlessClient
+        run: |
+          chmod +x build.sh
+          ./build.sh
+          file build/datanro
+          ls -lh build/datanro
+
+      - name: Remove previous Zig cache
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cache_ids=$(gh cache list --key "$ZIG_CACHE_KEY" --ref "$GITHUB_REF" --repo "$GITHUB_REPOSITORY" --json id --jq '.[].id')
+          if [ -n "$cache_ids" ]; then
+            while IFS= read -r cache_id; do
+              gh cache delete "$cache_id" --repo "$GITHUB_REPOSITORY" --confirm
+            done <<< "$cache_ids"
+          fi
+
+      - name: Save updated Zig cache
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/zig
+          key: ${{ env.ZIG_CACHE_KEY }}
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: datanro
+          path: HeadlessClient/build/datanro
+          if-no-files-found: error
+
+      - name: Create release
+        uses: softprops/action-gh-release@v3
+        with:
+          files: HeadlessClient/build/datanro
+          make_latest: false
+          body: |
+            Headless client for vG-421WD router. Do not download if you don't know what this is for.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
