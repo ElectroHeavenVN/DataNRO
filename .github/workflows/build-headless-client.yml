@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   actions: write
 
 jobs:
@@ -24,6 +24,7 @@ jobs:
         uses: mlugg/setup-zig@v2
         with:
           version: 0.17.1
+          cache: false
 
       - name: Cache Zig global cache (musl + libc++)
         uses: actions/cache/restore@v6
@@ -66,7 +67,9 @@ jobs:
       - name: Create release
         uses: softprops/action-gh-release@v3
         with:
+          tag_name: datanro-headless-client
           files: HeadlessClient/build/datanro
+          overwrite_files: true
           make_latest: false
           body: |
             Headless client for vG-421WD router. Do not download if you don't know what this is for.
