@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   actions: write
 
 jobs:
@@ -16,6 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       ZIG_CACHE_KEY: DataNRO-HeadlessClient-Zig-Cache
+      ZIG_GLOBAL_CACHE_DIR: ${{ github.workspace }}/.zig-global-cache
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -24,11 +25,15 @@ jobs:
         uses: mlugg/setup-zig@v2
         with:
           version: 0.17.1
+          use-cache: false
+
+      - name: Prepare Zig cache directory
+        run: mkdir -p "$ZIG_GLOBAL_CACHE_DIR"
 
       - name: Cache Zig global cache (musl + libc++)
         uses: actions/cache/restore@v6
         with:
-          path: ~/.cache/zig
+          path: ${{ env.ZIG_GLOBAL_CACHE_DIR }}
           key: DataNRO-HeadlessClient-Zig-Cache
 
       - name: Build
@@ -39,6 +44,19 @@ jobs:
           file build/datanro
           ls -lh build/datanro
 
+      - name: Generate release metadata
+        working-directory: HeadlessClient
+        run: |
+          sha256=$(sha256sum build/datanro | awk '{print $1}')
+          build_time_utc=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
+          build_time_unix=$(date -u +%s)
+          jq -n \
+            --arg sha256 "$sha256" \
+            --arg build_time_utc "$build_time_utc" \
+            --argjson build_time_unix "$build_time_unix" \
+            '{sha256: $sha256, build_time_utc: $build_time_utc, build_time_unix: $build_time_unix}' \
+            > build/datanro.json
+
       - name: Remove previous Zig cache
         env:
           GH_TOKEN: ${{ github.token }}
@@ -46,27 +64,24 @@ jobs:
           cache_ids=$(gh cache list --key "$ZIG_CACHE_KEY" --ref "$GITHUB_REF" --repo "$GITHUB_REPOSITORY" --json id --jq '.[].id')
           if [ -n "$cache_ids" ]; then
             while IFS= read -r cache_id; do
-              gh cache delete "$cache_id" --repo "$GITHUB_REPOSITORY" --confirm
+              gh cache delete "$cache_id" --repo "$GITHUB_REPOSITORY"
             done <<< "$cache_ids"
           fi
 
       - name: Save updated Zig cache
         uses: actions/cache/save@v6
         with:
-          path: ~/.cache/zig
+          path: ${{ env.ZIG_GLOBAL_CACHE_DIR }}
           key: ${{ env.ZIG_CACHE_KEY }}
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: datanro
-          path: HeadlessClient/build/datanro
-          if-no-files-found: error
 
       - name: Create release
         uses: softprops/action-gh-release@v3
         with:
-          files: HeadlessClient/build/datanro
+          tag_name: datanro-headless-client
+          files: |
+            HeadlessClient/build/datanro
+            HeadlessClient/build/datanro.json
+          overwrite_files: true
           make_latest: false
           body: |
             Headless client for vG-421WD router. Do not download if you don't know what this is for.
