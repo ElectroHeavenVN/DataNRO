@@ -1,0 +1,8 @@
+{
+  "MAX_RUN_SECONDS": 3600,
+  "OVERWRITE_ICONS": "",
+  "DATA": [
+    "TeaMobi|dragon10.teamobi.com|14445||your_account|your_password|true|Server8910",
+    "TeaMobi|dragon1.teamobi.com|14445||your_account2|your_password2|false|Server1"
+  ]
+}
