@@ -44,7 +44,7 @@ Output: `build/datanro` (ELF32 MIPS BE, static link với `musl` + `libc++`).
    cd build
    python -m http.server 8000
    ```
-2. Trên router (telnet `192.168.2.254`):
+2. Trên router (telnet `<ip router>`), tải về và chạy:
    ```sh
    curl -fsS -o path-to-datanro-on-router http://<PC_IP>:8000/datanro
    chmod +x path-to-datanro-on-router

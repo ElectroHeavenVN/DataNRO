@@ -903,7 +903,7 @@ namespace
 
     bool RunSession(const SessionConfig &cfg, const AppConfig &appConfig)
     {
-        fs::path dataPath = fs::path(MAIN_STORAGE_PATH) / cfg.type / cfg.folderName;
+        fs::path dataPath = fs::path(MAIN_STORAGE_PATH "/DataNRO") / cfg.type / cfg.folderName;
         error_code ec;
         fs::create_directories(dataPath, ec);
         if (ec)
@@ -1023,7 +1023,7 @@ namespace
         error_code ec;
         for (const string &type : types)
         {
-            fs::path typeDir = fs::path(MAIN_STORAGE_PATH) / type;
+            fs::path typeDir = fs::path(MAIN_STORAGE_PATH "/DataNRO") / type;
             bool anySaveIcons = any_of(appConfig.sessions.begin(), appConfig.sessions.end(), [&](const SessionConfig &s) 
             {
                 return s.type == type && s.requestAndSaveIcons; 
@@ -1079,7 +1079,7 @@ int main(int argc, char *argv[])
         appConfig.overwriteIconIDs = cliOpts.overwriteIconIDs;
         Logger::printf("Override OVERWRITE_ICONS (%zu id(s))\n", appConfig.overwriteIconIDs.size());
     }
-    Logger::printf("Loaded %zu session(s). Storage root: %s\n", appConfig.sessions.size(), MAIN_STORAGE_PATH);
+    Logger::printf("Loaded %zu session(s). Storage root: %s\n", appConfig.sessions.size(), MAIN_STORAGE_PATH "/DataNRO");
     PrepareSharedDirs(appConfig);
     mutex watchdogMutex;
     condition_variable watchdogCv;
