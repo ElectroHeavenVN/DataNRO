@@ -308,7 +308,7 @@ namespace
                 Logger::printf("Invalid DATA line %zu: %s\n", i + 1, err.c_str());
                 return false;
             }
-            config.sessions.push_back(move(sc));
+            config.sessions.push_back(std::move(sc));
         }
         if (config.sessions.empty())
         {
@@ -543,6 +543,8 @@ namespace
         };
         events.ServerNotificationReceived = [tag](const string &msg)
         {
+            if (msg.rfind(" 180 ") == 0 || msg.rfind(" 18 ") == 0)
+                return;
             Logger::printf("%s Server notification received:\n%s\n", tag.c_str(), msg.c_str());
         };
         events.UnknownMessageReceived = [tag](const string &msg)
