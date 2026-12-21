@@ -14,6 +14,7 @@
 #include <string>
 #include <thread>
 #include <unistd.h>
+#include <unordered_set>
 #include <vector>
 
 #include "default_config.h"
@@ -752,6 +753,69 @@ namespace
             Logger::printf("%s Get classes failed!\n", ctx.tag.c_str());
             return false;
         }
+        size_t requestedCount = 0;
+        unordered_set<int> requestedIcons;
+        fs::path iconsDir = ctx.session.GetFileWriter().IconsDir();
+        error_code ec;
+
+        auto requestIconById = [&](int id)
+        {
+            if (id < 0 || !ctx.session.IsConnected())
+                return;
+            if (!requestedIcons.insert(id).second)
+                return;
+            fs::path iconPath = iconsDir / (to_string(id) + ".png");
+            if (!ctx.session.Data().CanOverwriteIcon(id) && fs::exists(iconPath, ec))
+                return;
+            sender.RequestIcon(id);
+            ++requestedCount;
+            PumpMs(ctx, static_cast<uint64_t>(500 + Utils::RandomInt(-100, 101)), nullptr, true);
+            if (requestedCount % 10 == 0)
+                Logger::printf("%s Requested %zu icons\n", ctx.tag.c_str(), requestedCount);
+        };
+
+        auto requestShuffled = [&](vector<int> &ids)
+        {
+            while (!ids.empty() && ctx.session.IsConnected())
+            {
+                int index = Utils::RandomInt(0, static_cast<int>(ids.size()));
+                int id = ids[static_cast<size_t>(index)];
+                ids[static_cast<size_t>(index)] = ids.back();
+                ids.pop_back();
+                requestIconById(id);
+            }
+        };
+
+        //    items -> parts -> skills
+        vector<int> itemIconIDs;
+        itemIconIDs.reserve(ctx.session.Data().itemTemplates.size());
+        for (const ItemTemplate &item : ctx.session.Data().itemTemplates)
+            itemIconIDs.push_back(item.icon);
+        requestShuffled(itemIconIDs);
+
+        vector<int> partIconIDs;
+        partIconIDs.reserve(ctx.session.Data().parts.size());
+        for (const Part &part : ctx.session.Data().parts)
+        {
+            size_t index = (part.type == 1 || part.type == 2) ? 1 : 0; // body, leg
+            if (index >= part.pi.size() || part.pi[index].id <= 0)
+                continue;
+            partIconIDs.push_back(part.pi[index].id);
+        }
+        requestShuffled(partIconIDs);
+
+        for (const NClass &nClass : ctx.session.Data().nClasses)
+        {
+            for (const SkillTemplate &skillTemplate : nClass.skillTemplates)
+            {
+                if (!ctx.session.IsConnected())
+                    break;
+                requestIconById(skillTemplate.icon);
+            }
+        }
+        Logger::printf("%s Requested %zu referenced icons.\n", ctx.tag.c_str(), requestedCount);
+
+        // 2. Request all remaining icons from 0..maxSmall-1
         vector<int> iconIDs;
         if (ctx.session.Data().maxSmall > 0)
         {
@@ -759,24 +823,7 @@ namespace
             for (int i = 0; i < ctx.session.Data().maxSmall; ++i)
                 iconIDs.push_back(i);
         }
-        size_t requestedCount = 0;
-        fs::path iconsDir = ctx.session.GetFileWriter().IconsDir();
-        error_code ec;
-        while (!iconIDs.empty() && ctx.session.IsConnected())
-        {
-            int index = Utils::RandomInt(0, static_cast<int>(iconIDs.size()));
-            int id = iconIDs[static_cast<size_t>(index)];
-            iconIDs[static_cast<size_t>(index)] = iconIDs.back();
-            iconIDs.pop_back();
-            fs::path iconPath = iconsDir / (to_string(id) + ".png");
-            if (!ctx.session.Data().CanOverwriteIcon(id) && fs::exists(iconPath, ec))
-                continue;
-            sender.RequestIcon(id);
-            ++requestedCount;
-            PumpMs(ctx, static_cast<uint64_t>(500 + Utils::RandomInt(-100, 101)), nullptr, true);
-            if (requestedCount % 10 == 0)
-                Logger::printf("%s Requested %zu icons\n", ctx.tag.c_str(), requestedCount);
-        }
+        requestShuffled(iconIDs);
         Logger::printf("%s Requested %zu icons.\n", ctx.tag.c_str(), requestedCount);
         if (!ctx.session.IsConnected())
             Logger::printf(

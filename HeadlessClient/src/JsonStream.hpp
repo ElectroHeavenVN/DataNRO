@@ -36,9 +36,7 @@ namespace JsonStream
                             os.write(esc, 6);
                         }
                         else
-                        {
                             os.put(static_cast<char>(c));
-                        }
                         break;
                 }
                 ++i;
