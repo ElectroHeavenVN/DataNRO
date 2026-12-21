@@ -73,7 +73,7 @@ Chương trình mặc định đọc `config.json` nằm cạnh file thực thi 
 }
 ```
 
-- `DATA`: mảng chuỗi hoặc 1 chuỗi nhiều dòng phân tách bởi `\n`; mỗi dòng có dạng `type|host|port|unregisteredUser|account|password|requestAndSaveIcons|folderName` và sẽ được chạy song song 1 session/dòng.
+- `DATA`: mảng chuỗi hoặc 1 chuỗi nhiều dòng phân tách bởi `\n`; mỗi dòng có dạng `type|host|port|unregisteredUser|account|password|downloadSharedAssets|folderName` và sẽ được chạy song song 1 session/dòng.
 - `type`: `TeaMobi`, sử dụng `TeaMobi252MsgSender` / `TeaMobi252MsgReceiver`.
 - `OVERWRITE_ICONS`: chuỗi phân tách bằng dấu phẩy (ví dụ `"-1"` hoặc `"1,2,3"`) hoặc mảng số nguyên.
 - Dữ liệu JSON được lưu tại `MAIN_STORAGE_PATH/<type>/<folderName>/`.

@@ -43,9 +43,26 @@ namespace
         string unregisteredUser;
         string account;
         string password;
-        bool requestAndSaveIcons = false;
+        bool downloadSharedAssets = false;
         string folderName;
     };
+
+    struct SharedIconPlan
+    {
+        mutex mtx;
+        bool fromAssetSession = false;
+        bool hasData = false;
+        int maxSmall = 0;
+        vector<int> referencedIds;
+    };
+
+    bool IsVietnameseServer(const SessionConfig &cfg)
+    {
+        return cfg.folderName.rfind("Server", 0) == 0 ||
+               cfg.folderName.rfind("Super", 0) == 0;
+    }
+
+    constexpr size_t ICON_BATCH_SIZE = 90;
 
     struct AppConfig
     {
@@ -129,7 +146,7 @@ namespace
         if (arr.size() < 8)
         {
             err =   "Expected 8 '|'-separated fields: "
-                    "type|host|port|unregisteredUser|account|password|requestAndSaveIcons|folderName";
+                    "type|host|port|unregisteredUser|account|password|downloadSharedAssets|folderName";
             return false;
         }
         out.type = Trim(arr[0]);
@@ -155,9 +172,9 @@ namespace
             err = "Invalid port: " + portStr;
             return false;
         }
-        if (!ParseBool(arr[6], out.requestAndSaveIcons))
+        if (!ParseBool(arr[6], out.downloadSharedAssets))
         {
-            err = "Invalid boolean for requestAndSaveIcons: " + arr[6];
+            err = "Invalid boolean for downloadSharedAssets: " + arr[6];
             return false;
         }
         out.folderName = Trim(arr[7]);
@@ -178,6 +195,9 @@ namespace
         int maxRunSeconds = 0;
         bool hasOverwriteIcons = false;
         vector<int> overwriteIconIDs;
+        int iconPart = 0;   // 1-based (0 = disabled/all)
+        int iconParts = 1;  // total parts
+        bool iconsOnly = false;
     };
 
     bool ParseOverwriteIconsString(const string &s, vector<int> &out)
@@ -349,6 +369,9 @@ namespace
             "  -c, --config <path>            Path to JSON config file (default: <exe_dir>/%s)\n"
             "  -m, --max-run-seconds <sec>    Override MAX_RUN_SECONDS from config\n"
             "  -o, --overwrite-icons <ids>    Override OVERWRITE_ICONS (e.g. \"-1\", \"1,2,3\", or \"\")\n"
+            "      --icon-part <1..N>         Download only icons with (id %% N) == (part - 1)\n"
+            "      --icon-parts <N>           Total number of icon parts (default: 1)\n"
+            "      --icons-only               Skip JSON/Resources/Map/Mob downloads; fetch icons only\n"
             "  -h, --help                     Show this help message\n",
             progName ? progName : "datanro",
             DEFAULT_CONFIG_PATH);
@@ -416,6 +439,43 @@ namespace
                 catch (...)
                 {
                     Logger::printf("Invalid integer for --max-run-seconds: %s\n", val.c_str());
+                    return false;
+                }
+                continue;
+            }
+            if (arg == "--icons-only")
+            {
+                opts.iconsOnly = true;
+                continue;
+            }
+            if (matchFlag(arg, "--icon-part", nullptr))
+            {
+                string val;
+                if (!readFlagValue(i, arg, "--icon-part", val))
+                    return false;
+                try
+                {
+                    opts.iconPart = stoi(Trim(val));
+                }
+                catch (...)
+                {
+                    Logger::printf("Invalid integer for --icon-part: %s\n", val.c_str());
+                    return false;
+                }
+                continue;
+            }
+            if (matchFlag(arg, "--icon-parts", nullptr))
+            {
+                string val;
+                if (!readFlagValue(i, arg, "--icon-parts", val))
+                    return false;
+                try
+                {
+                    opts.iconParts = stoi(Trim(val));
+                }
+                catch (...)
+                {
+                    Logger::printf("Invalid integer for --icon-parts: %s\n", val.c_str());
                     return false;
                 }
                 continue;
@@ -543,7 +603,9 @@ namespace
         };
         events.ServerNotificationReceived = [tag](const string &msg)
         {
-            if (msg.rfind(" 180 ") == 0 || msg.rfind(" 18 ") == 0)
+            if (msg.find("180 phút") == string::npos &&
+                msg.find("180 minute") == string::npos &&
+                msg.find("180 menit") == string::npos)
                 return;
             Logger::printf("%s Server notification received:\n%s\n", tag.c_str(), msg.c_str());
         };
@@ -771,7 +833,7 @@ namespace
                 return;
             sender.RequestIcon(id);
             ++requestedCount;
-            PumpMs(ctx, static_cast<uint64_t>(500 + Utils::RandomInt(-100, 101)), nullptr, true);
+            PumpMs(ctx, static_cast<uint64_t>(1500 + Utils::RandomInt(-200, 201)), nullptr, true);
             if (requestedCount % 10 == 0)
                 Logger::printf("%s Requested %zu icons\n", ctx.tag.c_str(), requestedCount);
         };
@@ -912,8 +974,6 @@ namespace
                 RequestMapsTemplate(ctx, sender);
             }
             RequestMobsImg(ctx, sender);
-            if (!RequestIcons(ctx, sender))
-                return false;
         }
         else
         {
@@ -950,7 +1010,236 @@ namespace
         vector<T>().swap(items);
     }
 
-    bool RunSession(const SessionConfig &cfg, const AppConfig &appConfig)
+    void CaptureIconMetadata(SharedIconPlan &plan, const GameData &data, bool isAssetSession)
+    {
+        if (data.maxSmall <= 0 && data.itemTemplates.empty() && data.parts.empty() && data.nClasses.empty())
+            return;
+        lock_guard<mutex> lock(plan.mtx);
+        if (plan.fromAssetSession && !isAssetSession)
+            return;
+        if (plan.hasData && !isAssetSession && data.maxSmall <= plan.maxSmall)
+            return;
+
+        unordered_set<int> seen;
+        vector<int> refs;
+        refs.reserve(data.itemTemplates.size() + data.parts.size() + 128);
+
+        for (const ItemTemplate &item : data.itemTemplates)
+        {
+            if (item.icon >= 0 && seen.insert(item.icon).second)
+                refs.push_back(item.icon);
+        }
+        for (const Part &part : data.parts)
+        {
+            size_t index = (part.type == 1 || part.type == 2) ? 1 : 0;
+            if (index >= part.pi.size() || part.pi[index].id <= 0)
+                continue;
+            int id = part.pi[index].id;
+            if (seen.insert(id).second)
+                refs.push_back(id);
+        }
+        for (const NClass &nClass : data.nClasses)
+        {
+            for (const SkillTemplate &skillTemplate : nClass.skillTemplates)
+            {
+                if (skillTemplate.icon >= 0 && seen.insert(skillTemplate.icon).second)
+                    refs.push_back(skillTemplate.icon);
+            }
+        }
+
+        plan.maxSmall = max(plan.maxSmall, static_cast<int>(data.maxSmall));
+        if (!refs.empty())
+            plan.referencedIds = std::move(refs);
+        plan.hasData = true;
+        if (isAssetSession)
+            plan.fromAssetSession = true;
+    }
+
+    vector<int> BuildIconQueue(
+        const SharedIconPlan &plan,
+        const fs::path &iconsDir,
+        const vector<int> &overwriteIconIDs,
+        int iconPart,
+        int iconParts
+    )
+    {
+        auto inSelectedPart = [&](int id)
+        {
+            if (iconParts <= 1 || iconPart < 1 || iconPart > iconParts)
+                return true;
+            return (id % iconParts) == (iconPart - 1);
+        };
+        auto canOverwrite = [&](int id)
+        {
+            if (overwriteIconIDs.empty())
+                return false;
+            return find(overwriteIconIDs.begin(), overwriteIconIDs.end(), id) != overwriteIconIDs.end();
+        };
+
+        auto shuffleVec = [](vector<int> &v)
+        {
+            for (size_t i = v.size(); i > 1; --i)
+            {
+                int j = Utils::RandomInt(0, static_cast<int>(i));
+                swap(v[i - 1], v[static_cast<size_t>(j)]);
+            }
+        };
+
+        error_code ec;
+        unordered_set<int> seen;
+        vector<int> refs;
+        refs.reserve(plan.referencedIds.size());
+        for (int id : plan.referencedIds)
+        {
+            if (id < 0 || !inSelectedPart(id) || !seen.insert(id).second)
+                continue;
+            fs::path p = iconsDir / (to_string(id) + ".png");
+            if (!canOverwrite(id) && fs::exists(p, ec))
+                continue;
+            refs.push_back(id);
+        }
+        shuffleVec(refs);
+
+        vector<int> rest;
+        if (plan.maxSmall > 0)
+        {
+            rest.reserve(static_cast<size_t>(plan.maxSmall));
+            for (int id = 0; id < plan.maxSmall; ++id)
+            {
+                if (!inSelectedPart(id) || !seen.insert(id).second)
+                    continue;
+                fs::path p = iconsDir / (to_string(id) + ".png");
+                if (!canOverwrite(id) && fs::exists(p, ec))
+                    continue;
+                rest.push_back(id);
+            }
+            shuffleVec(rest);
+        }
+
+        Logger::printf(
+            "[IconsPhase] Queue built (part %d/%d): %zu referenced + %zu remaining = %zu total (maxSmall=%d)\n",
+            iconParts > 1 ? iconPart : 1,
+            iconParts > 1 ? iconParts : 1,
+            refs.size(),
+            rest.size(),
+            refs.size() + rest.size(),
+            plan.maxSmall
+        );
+
+        refs.insert(refs.end(), rest.begin(), rest.end());
+        return refs;
+    }
+
+    bool RunIconSliceWorker(const SessionConfig &cfg, const AppConfig &appConfig, const vector<int> &slice)
+    {
+        if (slice.empty())
+            return true;
+
+        fs::path dataPath = fs::path(MAIN_STORAGE_PATH "/DataNRO") / cfg.type / cfg.folderName;
+        error_code ec;
+        fs::create_directories(dataPath, ec);
+
+        SessionContext ctx;
+        ctx.cfg = cfg;
+        ctx.tag = "[" + cfg.type + "/" + cfg.folderName + "/Icons]";
+        if (!CreateSessionForType(cfg, ctx.session))
+            return false;
+        RegisterEventListeners(ctx);
+        ctx.session.Data().path = dataPath.string();
+        ctx.session.Data().saveIcon = true; // enable ReadIcon saving only
+        ctx.session.Data().overwriteIconIDs = appConfig.overwriteIconIDs;
+
+        size_t pos = 0;
+        size_t totalSent = 0;
+        size_t batchNo = 0;
+        int consecutiveFails = 0;
+
+        while (pos < slice.size())
+        {
+            ++batchNo;
+            ctx.session.Disconnect();
+            ctx.session.Data().Reset();
+            ctx.session.Data().path = dataPath.string();
+            ctx.session.Data().saveIcon = true;
+            ctx.session.Data().overwriteIconIDs = appConfig.overwriteIconIDs;
+            ctx.loggedIn = false;
+
+            if (!ConnectWithRetries(ctx))
+            {
+                ++consecutiveFails;
+                Logger::printf("%s Batch #%zu connect failed (%d/3)\n", ctx.tag.c_str(), batchNo, consecutiveFails);
+                if (consecutiveFails >= 3)
+                    return false;
+                PumpMs(ctx, 5000);
+                continue;
+            }
+
+            auto &sender = static_cast<TeaMobiMsgSender &>(ctx.session.Sender());
+            sender.SetClientType(CLIENT_TYPE, ZOOM_LEVEL, SCREEN_WIDTH / ZOOM_LEVEL, SCREEN_HEIGHT / ZOOM_LEVEL);
+            ctx.session.Data().zoomLevel = ZOOM_LEVEL;
+            PumpMs(ctx, 1500);
+            sender.ImageSource();
+            PumpMs(ctx, 1000);
+
+            if (!LoginWithRetries(ctx))
+            {
+                ++consecutiveFails;
+                Logger::printf("%s Batch #%zu login failed (%d/3)\n", ctx.tag.c_str(), batchNo, consecutiveFails);
+                ctx.session.Disconnect();
+                if (consecutiveFails >= 3)
+                    return false;
+                PumpMs(ctx, 5000);
+                continue;
+            }
+
+            consecutiveFails = 0;
+            size_t batchEnd = min(pos + ICON_BATCH_SIZE, slice.size());
+            size_t batchSent = 0;
+            fs::path iconsDir = ctx.session.GetFileWriter().IconsDir();
+            Logger::printf(
+                "%s Batch #%zu: requesting %zu icon(s) (%zu/%zu)...\n",
+                ctx.tag.c_str(),
+                batchNo,
+                batchEnd - pos,
+                pos,
+                slice.size()
+            );
+
+            while (pos < batchEnd && ctx.session.IsConnected())
+            {
+                int id = slice[pos++];
+                fs::path iconPath = iconsDir / (to_string(id) + ".png");
+                if (!ctx.session.Data().CanOverwriteIcon(id) && fs::exists(iconPath, ec))
+                    continue;
+                sender.RequestIcon(id);
+                ++batchSent;
+                ++totalSent;
+                PumpMs(ctx, static_cast<uint64_t>(500 + Utils::RandomInt(-100, 101)), nullptr, true);
+            }
+
+            // Brief grace wait for final in-flight responses in this batch
+            if (ctx.session.IsConnected() && batchSent > 0)
+                PumpMs(ctx, 3000, nullptr, true);
+
+            Logger::printf(
+                "%s Batch #%zu done (sent=%zu, totalSent=%zu, progress=%zu/%zu)\n",
+                ctx.tag.c_str(),
+                batchNo,
+                batchSent,
+                totalSent,
+                pos,
+                slice.size()
+            );
+            ctx.session.Disconnect();
+            if (pos < slice.size())
+                PumpMs(ctx, 3000);
+        }
+
+        Logger::printf("%s Finished slice (totalSent=%zu/%zu).\n", ctx.tag.c_str(), totalSent, slice.size());
+        return true;
+    }
+
+    bool RunSession(const SessionConfig &cfg, const AppConfig &appConfig, SharedIconPlan &iconPlan)
     {
         fs::path dataPath = fs::path(MAIN_STORAGE_PATH "/DataNRO") / cfg.type / cfg.folderName;
         error_code ec;
@@ -972,7 +1261,7 @@ namespace
             return false;
         RegisterEventListeners(ctx);
         ctx.session.Data().path = dataPath.string();
-        ctx.session.Data().saveIcon = cfg.requestAndSaveIcons;
+        ctx.session.Data().saveIcon = cfg.downloadSharedAssets;
         ctx.session.Data().overwriteIconIDs = appConfig.overwriteIconIDs;
         int count = 0;
         for (; count < 3; ++count)
@@ -1041,6 +1330,8 @@ namespace
             ctx.tag.c_str(),
             ctx.session.Data().path.c_str()
         );
+        if (IsVietnameseServer(cfg))
+            CaptureIconMetadata(iconPlan, ctx.session.Data(), cfg.downloadSharedAssets);
         if (ctx.session.Data().saveIcon)
         {
             WriteJsonArrayAndFree(
@@ -1075,7 +1366,7 @@ namespace
             fs::path typeDir = fs::path(MAIN_STORAGE_PATH "/DataNRO") / type;
             bool anySaveIcons = any_of(appConfig.sessions.begin(), appConfig.sessions.end(), [&](const SessionConfig &s) 
             {
-                return s.type == type && s.requestAndSaveIcons; 
+                return s.type == type && s.downloadSharedAssets; 
             });
             if (anySaveIcons)
             {
@@ -1128,8 +1419,22 @@ int main(int argc, char *argv[])
         appConfig.overwriteIconIDs = cliOpts.overwriteIconIDs;
         Logger::printf("Override OVERWRITE_ICONS (%zu id(s))\n", appConfig.overwriteIconIDs.size());
     }
+    if (cliOpts.iconParts < 1)
+    {
+        Logger::printf("Invalid --icon-parts: %d (must be >= 1)\n", cliOpts.iconParts);
+        return 1;
+    }
+    if (cliOpts.iconParts > 1 && (cliOpts.iconPart < 1 || cliOpts.iconPart > cliOpts.iconParts))
+    {
+        Logger::printf("Invalid --icon-part: %d (must be in 1..%d)\n", cliOpts.iconPart, cliOpts.iconParts);
+        return 1;
+    }
+    if (cliOpts.iconParts > 1)
+        Logger::printf("Icon partition: part %d/%d (iconsOnly=%s)\n", cliOpts.iconPart, cliOpts.iconParts, cliOpts.iconsOnly ? "true" : "false");
+
     Logger::printf("Loaded %zu session(s). Storage root: %s\n", appConfig.sessions.size(), MAIN_STORAGE_PATH "/DataNRO");
-    PrepareSharedDirs(appConfig);
+    if (!cliOpts.iconsOnly)
+        PrepareSharedDirs(appConfig);
     mutex watchdogMutex;
     condition_variable watchdogCv;
     bool stopWatchdog = false;
@@ -1152,18 +1457,109 @@ int main(int argc, char *argv[])
             _Exit(1);
         });
     }
-    vector<thread> workers;
-    vector<uint8_t> results(appConfig.sessions.size(), 0);
-    workers.reserve(appConfig.sessions.size());
-    for (size_t i = 0; i < appConfig.sessions.size(); ++i)
+
+    SharedIconPlan iconPlan;
+    vector<uint8_t> results;
+
+    if (cliOpts.iconsOnly)
     {
-        workers.emplace_back([&appConfig, &results, i]() 
+        // Fast metadata fetch from one Vietnamese session (no JSON/Resources/Map/Mob downloads)
+        Logger::printf("=== PHASE 1 (icons-only): Fetching icon metadata ===\n");
+        const SessionConfig *metaCfg = nullptr;
+        for (const SessionConfig &s : appConfig.sessions)
         {
-            results[i] = RunSession(appConfig.sessions[i], appConfig) ? 1 : 0;
-        });
+            if (s.type == "TeaMobi" && s.downloadSharedAssets)
+            {
+                metaCfg = &s;
+                break;
+            }
+        }
+        if (!metaCfg)
+        {
+            for (const SessionConfig &s : appConfig.sessions)
+            {
+                if (s.type == "TeaMobi" && IsVietnameseServer(s))
+                {
+                    metaCfg = &s;
+                    break;
+                }
+            }
+        }
+        if (metaCfg)
+        {
+            SessionConfig lite = *metaCfg;
+            lite.downloadSharedAssets = false;
+            results.push_back(RunSession(lite, appConfig, iconPlan) ? 1 : 0);
+        }
     }
-    for (auto &t : workers)
-        t.join();
+    else
+    {
+        // Phase 1: Collect JSON data (all sessions) + shared Resources/MapTemplates/MobImg (downloadSharedAssets session)
+        Logger::printf("=== PHASE 1: Collecting JSON data & shared assets ===\n");
+        vector<thread> workers;
+        results.assign(appConfig.sessions.size(), 0);
+        workers.reserve(appConfig.sessions.size());
+        for (size_t i = 0; i < appConfig.sessions.size(); ++i)
+        {
+            workers.emplace_back([&appConfig, &results, &iconPlan, i]() 
+            {
+                results[i] = RunSession(appConfig.sessions[i], appConfig, iconPlan) ? 1 : 0;
+            });
+        }
+        for (auto &t : workers)
+            t.join();
+    }
+
+    // Phase 2: Reconnect all Vietnamese servers in parallel and download icons in batches of ICON_BATCH_SIZE
+    vector<const SessionConfig *> vnSessions;
+    for (const SessionConfig &s : appConfig.sessions)
+    {
+        if (s.type == "TeaMobi" && IsVietnameseServer(s))
+            vnSessions.push_back(&s);
+    }
+
+    bool iconsOk = true;
+    if (!vnSessions.empty() && iconPlan.hasData)
+    {
+        fs::path iconsDir = fs::path(MAIN_STORAGE_PATH "/DataNRO") / "TeaMobi" / "Icons";
+        vector<int> iconQueue = BuildIconQueue(iconPlan, iconsDir, appConfig.overwriteIconIDs, cliOpts.iconPart, cliOpts.iconParts);
+        if (!iconQueue.empty())
+        {
+            Logger::printf(
+                "=== PHASE 2: Downloading %zu icon(s) across %zu Vietnamese server(s) (batch=%zu) ===\n",
+                iconQueue.size(),
+                vnSessions.size(),
+                ICON_BATCH_SIZE
+            );
+            vector<vector<int>> slices(vnSessions.size());
+            for (size_t idx = 0; idx < iconQueue.size(); ++idx)
+                slices[idx % vnSessions.size()].push_back(iconQueue[idx]);
+
+            vector<thread> iconWorkers;
+            vector<uint8_t> iconResults(vnSessions.size(), 0);
+            iconWorkers.reserve(vnSessions.size());
+            for (size_t i = 0; i < vnSessions.size(); ++i)
+            {
+                iconWorkers.emplace_back([&appConfig, &vnSessions, &slices, &iconResults, i]()
+                {
+                    iconResults[i] = RunIconSliceWorker(*vnSessions[i], appConfig, slices[i]) ? 1 : 0;
+                });
+            }
+            for (auto &t : iconWorkers)
+                t.join();
+            iconsOk = any_of(iconResults.begin(), iconResults.end(), [](uint8_t ok) { return ok != 0; });
+            Logger::printf("=== PHASE 2 finished ===\n");
+        }
+        else
+        {
+            Logger::printf("=== PHASE 2: All icons already exist, nothing to download ===\n");
+        }
+    }
+    else
+    {
+        Logger::printf("=== PHASE 2: Skipped (no VN sessions or no icon metadata) ===\n");
+    }
+
     if (watchdogThread.joinable())
     {
         {
@@ -1173,6 +1569,6 @@ int main(int argc, char *argv[])
         watchdogCv.notify_all();
         watchdogThread.join();
     }
-    bool allSuccess = all_of(results.begin(), results.end(), [](uint8_t ok) { return ok != 0; });
+    bool allSuccess = all_of(results.begin(), results.end(), [](uint8_t ok) { return ok != 0; }) && iconsOk;
     return allSuccess ? 0 : 1;
 }

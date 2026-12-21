@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <string>
@@ -373,15 +374,27 @@ protected:
     {
         if (!gameSession || !gameSession->Data().saveIcon)
             return;
+        static std::atomic<size_t> recvCount{0};
+        static std::atomic<size_t> blankCount{0};
+        static std::atomic<size_t> savedCount{0};
         int32_t iconId = message.ReadInt32();
         std::vector<uint8_t> bytes = message.ReadBytes();
+        size_t r = ++recvCount;
         if (bytes.size() < 500)
         {
             std::string hash = Utils::Sha256HexUpper(bytes);
             if (IsBlankImageHash(hash))
+            {
+                size_t b = ++blankCount;
+                if (b <= 5 || b % 100 == 0)
+                    Logger::printf("[ReadIcon] id=%d size=%zu BLANK (recv=%zu saved=%zu blank=%zu)\n", iconId, bytes.size(), r, savedCount.load(), b);
                 return;
+            }
         }
         gameSession->GetFileWriter().WriteIcon(iconId, bytes);
+        size_t s = ++savedCount;
+        if (s <= 5 || s % 50 == 0)
+            Logger::printf("[ReadIcon] id=%d size=%zu SAVED (recv=%zu saved=%zu blank=%zu)\n", iconId, bytes.size(), r, s, blankCount.load());
     }
 
     void ReadCommonData(MessageRecv &message)
