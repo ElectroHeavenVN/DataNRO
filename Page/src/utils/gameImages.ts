@@ -36,9 +36,13 @@ export function loadGameImage(url: string): Promise<GameImage | null> {
   return promise
 }
 
+export function getResourceUrl(name: string): string {
+  return getTeaMobiUrl(`Resources/${name}`)
+}
+
 /** Load a file of the `Resources` folder. Resolves to `null` when there is no such file. */
 export function loadResource(name: string): Promise<GameImage | null> {
-  return loadGameImage(getTeaMobiUrl(`Resources/${name}`))
+  return loadGameImage(getResourceUrl(name))
 }
 
 /** Colour in the middle of the top or bottom edge, or `null` where the picture is see-through. */

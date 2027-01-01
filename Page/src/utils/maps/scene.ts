@@ -5,7 +5,7 @@ import {
   parseBackgroundId,
   type BackgroundLayout,
 } from './backgrounds'
-import { loadResource, readEdgeColor, type GameImage } from '../gameImages'
+import { getResourceUrl, loadResource, readEdgeColor, type GameImage } from '../gameImages'
 
 export const TILE_SIZE = 24
 
@@ -83,12 +83,36 @@ interface MapFiles {
   types: TileTypes
 }
 
+let tileSetsPromise: Promise<Record<string, number>> | null = null
+
+/** The tile set of each map, by map ID. Maps that cannot be drawn are not listed. */
+export function loadTileSets(): Promise<Record<string, number>> {
+  tileSetsPromise ??= fetchJson<Record<string, number>>(getTeaMobiUrl('MapTileIDs.json'))
+    .then((tileSets) =>
+      Object.fromEntries(Object.entries(tileSets).filter(([, tileSet]) => tileSet > 0)),
+    )
+    .catch((err: unknown) => {
+      // Let the next map try again.
+      tileSetsPromise = null
+      throw err
+    })
+  return tileSetsPromise
+}
+
+function getTileName(tileSet: number, tile: number): string {
+  return `${tileSet}$${tile}`
+}
+
+export function getTileUrl(tileSet: number, tile: number): string {
+  return getResourceUrl(getTileName(tileSet, tile))
+}
+
 let filesPromise: Promise<MapFiles> | null = null
 
 function loadMapFiles(): Promise<MapFiles> {
   filesPromise ??= Promise.all([
     fetchJson<MapTemplate[]>(getTeaMobiUrl('MapTemplates.json')),
-    fetchJson<Record<string, number>>(getTeaMobiUrl('MapTileIDs.json')),
+    loadTileSets(),
     fetchJson<TileTypes>(getTeaMobiUrl('TileTypeAndIndex.json')),
   ])
     .then(([templates, tileSets, types]) => ({
@@ -177,8 +201,8 @@ const sceneCache = new Map<string, Promise<MapScene | null>>()
 async function createScene(mapId: number, givenBackgroundId: string): Promise<MapScene | null> {
   const { templates, tileSets, types } = await loadMapFiles()
   const template = templates.get(mapId)
-  const tileSet = tileSets[mapId] ?? -1
-  if (!template || tileSet < 1) {
+  const tileSet = tileSets[mapId]
+  if (!template || !tileSet) {
     return null
   }
 
@@ -191,7 +215,9 @@ async function createScene(mapId: number, givenBackgroundId: string): Promise<Ma
 
   const [loadedTiles, water, waterfall, waterfallTop, background] = await Promise.all([
     Promise.all(
-      usedTiles.map(async (tile) => [tile, await loadResource(`${tileSet}$${tile}`)] as const),
+      usedTiles.map(
+        async (tile) => [tile, await loadResource(getTileName(tileSet, tile))] as const,
+      ),
     ),
     has(WATER_SURFACE) ? loadResource(getWaterImageName(tileSet)) : null,
     has(WATERFALL) ? loadResource('wtf') : null,
@@ -431,11 +457,6 @@ export function paintMapScene(
 /** Paint the whole map into a new canvas. */
 export function paintWholeMap(scene: MapScene, scale: number): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
-  paintWholeMapInto(canvas, scene, scale)
-  return canvas
-}
-
-export function paintWholeMapInto(canvas: HTMLCanvasElement, scene: MapScene, scale: number) {
   canvas.width = Math.round(scene.width * scale)
   canvas.height = Math.round(scene.height * scale)
   const ctx = canvas.getContext('2d')
@@ -443,4 +464,5 @@ export function paintWholeMapInto(canvas: HTMLCanvasElement, scene: MapScene, sc
     const { left: x, width, height } = scene
     paintMapScene(ctx, scene, { x, y: 0, width, height }, scale)
   }
+  return canvas
 }

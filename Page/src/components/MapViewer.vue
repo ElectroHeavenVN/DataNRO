@@ -301,6 +301,9 @@ onUnmounted(() => {
     <template v-if="state === 'ready'" #footer>
       <p>
         {{ t('mapViewerHint') }}
+        <template v-if="scene">{{
+          t('mapSize', { columns: scene.columns, rows: scene.rows })
+        }}</template>
         <template v-if="scene && scene.backgroundId === null">{{ t('mapNoBackground') }}</template>
       </p>
       <div class="tools">

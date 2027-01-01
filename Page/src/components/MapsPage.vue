@@ -5,6 +5,7 @@ import type { MapEntry } from '../types/data'
 import { updateHashParams } from '../utils/common'
 import { parseHashRoute } from '../utils/hashRoute'
 import { isBackgroundId } from '../utils/maps/backgrounds'
+import { loadTileSets } from '../utils/maps/scene'
 import DataPage from './DataPage.vue'
 import MapCard from './MapCard.vue'
 import MapViewer from './MapViewer.vue'
@@ -17,6 +18,24 @@ function keepMaps(raw: MapEntry[]): MapEntry[] {
   maps.value = raw
   return raw
 }
+
+/** The tile set of each map. The maps themselves are only loaded when one is opened. */
+const tileSets = shallowRef<Record<string, number>>()
+
+function getTileSet(mapId: number): number | null | undefined {
+  return tileSets.value && (tileSets.value[mapId] ?? null)
+}
+
+async function showTiles() {
+  try {
+    tileSets.value = await loadTileSets()
+  } catch (err) {
+    // The maps can still be opened, they are only listed without a picture.
+    console.error('Failed to load the tile sets', err)
+  }
+}
+
+void showTiles()
 
 /** The open map is part of the URL, so that a link can point to it. */
 const openMapId = ref<string | null>(null)
@@ -56,7 +75,13 @@ onUnmounted(() => window.removeEventListener('hashchange', readRoute))
   >
     <p class="ba-panel hint">{{ t('mapHint') }}</p>
     <div class="maps">
-      <MapCard v-for="map in entries" :key="map.id" :map="map" @open="setOpenMap(map.id)" />
+      <MapCard
+        v-for="map in entries"
+        :key="map.id"
+        :map="map"
+        :tile-set="getTileSet(map.id)"
+        @open="setOpenMap(map.id)"
+      />
     </div>
   </DataPage>
   <MapViewer
