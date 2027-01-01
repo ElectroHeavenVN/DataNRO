@@ -1,32 +1,14 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import { resolveIconUrl } from '../utils/common'
+import { getIconUrl } from '../utils/common'
 
-const props = defineProps<{
+defineProps<{
   icon: number
 }>()
-
-const src = ref<string>()
-
-watch(
-  () => props.icon,
-  async (icon, _oldIcon, onCleanup) => {
-    let cancelled = false
-    onCleanup(() => {
-      cancelled = true
-    })
-    const url = await resolveIconUrl(icon)
-    if (!cancelled) {
-      src.value = url
-    }
-  },
-  { immediate: true },
-)
 </script>
 
 <template>
   <div class="game-icon" :title="`Icon ${icon}`">
-    <img v-if="src" :src="src" alt="" loading="lazy" />
+    <img loading="lazy" :src="getIconUrl(icon)" alt="" />
   </div>
 </template>
 

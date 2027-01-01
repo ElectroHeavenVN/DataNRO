@@ -180,6 +180,7 @@ onUnmounted(() => {
 <template>
   <section>
     <PageHeader
+      v-show="!loading"
       v-model:selected-server-id="selectedServerId"
       v-model:search-query="searchQuery"
       v-model:sort-by="sortBy"
@@ -202,7 +203,7 @@ onUnmounted(() => {
           {{ t(PLANET_LABEL_KEYS[option]) }}
         </label>
       </fieldset>
-      <output v-if="!loading && !hasError" class="count">
+      <output v-if="!hasError" class="count">
         {{ t('resultCount', { shown: filteredEntries.length, total: entries.length }) }}
       </output>
     </PageHeader>

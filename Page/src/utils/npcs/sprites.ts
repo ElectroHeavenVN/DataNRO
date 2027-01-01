@@ -1,6 +1,6 @@
 import shenronUrl from '../../assets/npcs/shenron.png'
 import type { CharacterPart, NpcTemplate } from '../../types/data'
-import { fetchJson, getTeaMobiUrl, resolveIconUrl } from '../common'
+import { fetchJson, getIconUrl, getTeaMobiUrl } from '../common'
 import { loadGameImage, type GameImage } from '../gameImages'
 import { hold, loadShadow, toFrames, type Sprite, type SpritePart } from '../sprites'
 
@@ -69,7 +69,7 @@ const ICON_NPCS: Readonly<Record<number, IconNpc>> = {
 const BLANK_ICON_SIZE = 1
 
 async function loadIcon(iconId: number): Promise<GameImage | null> {
-  const image = await loadGameImage(await resolveIconUrl(iconId))
+  const image = await loadGameImage(getIconUrl(iconId))
   return image && image.width > BLANK_ICON_SIZE && image.height > BLANK_ICON_SIZE ? image : null
 }
 

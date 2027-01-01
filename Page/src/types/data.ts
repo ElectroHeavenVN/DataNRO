@@ -5,8 +5,6 @@ export interface ServerOption {
 
 export type SortBy = 'id' | 'name' | 'icon'
 
-export type SmallImgEntry = [bigIndex: number, x: number, y: number, width: number, height: number]
-
 /** What a list page needs in order to sort its entries. */
 export interface DataEntry {
   id: number

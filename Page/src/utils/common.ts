@@ -1,5 +1,5 @@
 import moment from 'moment'
-import type { ServerOption, SmallImgEntry, SortBy } from '../types/data'
+import type { ServerOption, SortBy } from '../types/data'
 import { buildHashRoute, currentServerParam, parseHashRoute } from './hashRoute'
 
 export const DEFAULT_PAGE_SIZE = 30
@@ -200,92 +200,7 @@ export function updateHashParams(updates: Record<string, string | undefined>): v
   window.history.replaceState(null, '', nextHash)
 }
 
-let smallImgPromise: Promise<SmallImgEntry[]> | null = null
-const bigIconImageCache = new Map<number, Promise<HTMLImageElement | null>>()
-const iconUrlCache = new Map<number, Promise<string>>()
-
-function loadSmallImg(): Promise<SmallImgEntry[]> {
-  if (!smallImgPromise) {
-    smallImgPromise = fetchJson<SmallImgEntry[]>(getTeaMobiUrl('SmallImg.json')).catch(() => [])
-  }
-  return smallImgPromise
-}
-
-function loadBigIconImage(bigIndex: number): Promise<HTMLImageElement | null> {
-  const cached = bigIconImageCache.get(bigIndex)
-  if (cached) {
-    return cached
-  }
-  const promise = new Promise<HTMLImageElement | null>((resolve) => {
-    const img = new Image()
-    img.onload = () => resolve(img)
-    img.onerror = () => resolve(null)
-    img.src = getTeaMobiUrl(`BigIcons/Big${bigIndex}.png`)
-  })
-  bigIconImageCache.set(bigIndex, promise)
-  return promise
-}
-
-async function createIconUrl(iconId: number): Promise<string> {
-  const fallbackUrl = getTeaMobiUrl(`Icons/${iconId}.png`)
-  if (iconId < 0) {
-    return fallbackUrl
-  }
-
-  const smallImg = await loadSmallImg()
-  const entry = smallImg[iconId]
-  if (!entry) {
-    return fallbackUrl
-  }
-
-  const [bigIndex, x, y, width, height] = entry
-  if (
-    bigIndex < 0 ||
-    x < 0 ||
-    y < 0 ||
-    x >= 256 ||
-    y >= 256 ||
-    width <= 0 ||
-    height <= 0 ||
-    width >= 256 ||
-    height >= 256
-  ) {
-    return fallbackUrl
-  }
-
-  const bigImg = await loadBigIconImage(bigIndex)
-  if (!bigImg || bigImg.naturalWidth === 0 || bigImg.naturalHeight === 0) {
-    return fallbackUrl
-  }
-
-  const zoom = Math.round(bigImg.naturalWidth / 255) || 4
-  const sx = x * zoom
-  const sy = y * zoom
-  const sw = width * zoom
-  const sh = height * zoom
-
-  if (sx + sw > bigImg.naturalWidth || sy + sh > bigImg.naturalHeight) {
-    return fallbackUrl
-  }
-
-  const canvas = document.createElement('canvas')
-  canvas.width = sw
-  canvas.height = sh
-  const ctx = canvas.getContext('2d')
-  if (!ctx) {
-    return fallbackUrl
-  }
-
-  ctx.drawImage(bigImg, sx, sy, sw, sh, 0, 0, sw, sh)
-  return canvas.toDataURL()
-}
-
-export function resolveIconUrl(iconId: number): Promise<string> {
-  const cached = iconUrlCache.get(iconId)
-  if (cached) {
-    return cached
-  }
-  const promise = createIconUrl(iconId)
-  iconUrlCache.set(iconId, promise)
-  return promise
+/** Every icon has its own file, including the ones that the game keeps in `BigIcons`. */
+export function getIconUrl(iconId: number): string {
+  return getTeaMobiUrl(`Icons/${iconId}.png`)
 }

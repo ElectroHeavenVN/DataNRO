@@ -2,6 +2,9 @@ import type { BAClickFX } from '../vendor/ba-click-fx/fx.js'
 
 const HIDE_DELAY_MS = 1500
 
+/** Size of the effect, compared to the game. */
+const SCALE = 0.6
+
 /**
  * Blue Archive click effect (ba-click-fx 1.3.9, kept unmodified in vendor/).
  * The engine loads on the first press and never runs when reduced motion is requested.
@@ -23,6 +26,7 @@ export function installClickEffect(): void {
       document.body.append(host)
       return new BAClickFX({
         target: host,
+        scale: SCALE,
         inputSource: 'manual',
         outputCompositing: 'browser-overlay',
         hostCompositing: 'screen',
