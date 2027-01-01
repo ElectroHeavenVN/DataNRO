@@ -19,6 +19,17 @@ export interface MapEntry {
   name: string
 }
 
+export interface MonsterTemplate {
+  mobTemplateId: number
+  /** How far it moves away from the place where it appears, in game pixels. */
+  rangeMove: number
+  speed: number
+  type: number
+  dartType: number
+  hp: number
+  name: string
+}
+
 export interface ItemTemplate {
   isUpToUp: boolean
   id: number

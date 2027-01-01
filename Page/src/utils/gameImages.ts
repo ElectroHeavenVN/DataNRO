@@ -1,7 +1,10 @@
-import { getTeaMobiUrl } from '../common'
+import { getTeaMobiUrl } from './common'
 
 /** The downloaded pictures are four times larger than the size the game works with. */
-const IMAGE_ZOOM = 4
+export const IMAGE_ZOOM = 4
+
+/** The game advances its animations about 30 times per second. */
+export const TICK_MS = 33
 
 /** A picture measured in game pixels. */
 export interface GameImage {
@@ -12,9 +15,9 @@ export interface GameImage {
 
 const cache = new Map<string, Promise<GameImage | null>>()
 
-/** Load a file of the `Resources` folder. Resolves to `null` when there is no such file. */
-export function loadResource(name: string): Promise<GameImage | null> {
-  const cached = cache.get(name)
+/** Load a picture of the game. Resolves to `null` when there is no such file. */
+export function loadGameImage(url: string): Promise<GameImage | null> {
+  const cached = cache.get(url)
   if (cached) {
     return cached
   }
@@ -27,10 +30,15 @@ export function loadResource(name: string): Promise<GameImage | null> {
         height: source.naturalHeight / IMAGE_ZOOM,
       })
     source.onerror = () => resolve(null)
-    source.src = getTeaMobiUrl(`Resources/${name}`)
+    source.src = url
   })
-  cache.set(name, promise)
+  cache.set(url, promise)
   return promise
+}
+
+/** Load a file of the `Resources` folder. Resolves to `null` when there is no such file. */
+export function loadResource(name: string): Promise<GameImage | null> {
+  return loadGameImage(getTeaMobiUrl(`Resources/${name}`))
 }
 
 /** Colour in the middle of the top or bottom edge, or `null` where the picture is see-through. */
@@ -48,4 +56,17 @@ export function readEdgeColor(image: GameImage, edge: 'top' | 'bottom'): string 
   ctx.drawImage(source, x, y, 1, 1, 0, 0, 1, 1)
   const [red, green, blue, alpha] = ctx.getImageData(0, 0, 1, 1).data
   return alpha === 255 ? `rgb(${red} ${green} ${blue})` : null
+}
+
+export async function downloadCanvas(canvas: HTMLCanvasElement, fileName: string): Promise<void> {
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve))
+  if (!blob) {
+    throw new Error('The browser could not create the picture')
+  }
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = fileName
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }

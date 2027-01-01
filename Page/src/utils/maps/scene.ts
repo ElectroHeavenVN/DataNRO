@@ -5,7 +5,7 @@ import {
   parseBackgroundId,
   type BackgroundLayout,
 } from './backgrounds'
-import { loadResource, readEdgeColor, type GameImage } from './images'
+import { loadResource, readEdgeColor, type GameImage } from '../gameImages'
 
 export const TILE_SIZE = 24
 

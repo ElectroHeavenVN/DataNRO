@@ -2,11 +2,12 @@
 import { computed, onMounted, onUnmounted, ref, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { MapEntry } from '../types/data'
+import { TICK_MS, downloadCanvas } from '../utils/gameImages'
 import { loadMapScene, paintMapScene, paintWholeMap, type MapScene } from '../utils/maps/scene'
 import LoadingPage from './LoadingPage.vue'
+import ToolButton from './ToolButton.vue'
+import ViewerDialog from './ViewerDialog.vue'
 
-/** The game advances its animations about 30 times per second. */
-const TICK_MS = 33
 const MAX_SCALE = 4
 const ZOOM_STEP = 1.4
 const PAN_STEP = 72
@@ -25,7 +26,6 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const dialog = useTemplateRef('dialog')
 const stage = useTemplateRef('stage')
 const canvas = useTemplateRef('canvas')
 
@@ -234,16 +234,7 @@ async function save() {
       scene.value,
       Math.min(MAX_SCALE, Math.sqrt(MAX_CANVAS_PIXELS / (width * height))),
     )
-    const blob = await new Promise<Blob | null>((resolve) => picture.toBlob(resolve))
-    if (!blob) {
-      throw new Error('The browser could not create the picture')
-    }
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `map-${props.map.id}.png`
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(url), 10_000)
+    await downloadCanvas(picture, `map-${props.map.id}.png`)
   } catch (err) {
     console.error(`Failed to save map ${props.map.id}`, err)
   } finally {
@@ -267,9 +258,6 @@ async function load() {
 let resizeObserver: ResizeObserver | undefined
 
 onMounted(() => {
-  dialog.value?.showModal()
-  // The page behind the viewer must not scroll along.
-  document.documentElement.style.overflow = 'hidden'
   resizeObserver = new ResizeObserver(measureStage)
   if (stage.value) {
     resizeObserver.observe(stage.value)
@@ -279,30 +267,13 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
-  document.documentElement.style.overflow = ''
   resizeObserver?.disconnect()
   cancelAnimationFrame(animationFrame)
 })
 </script>
 
 <template>
-  <dialog ref="dialog" class="viewer" :aria-label="map.name" @close="emit('close')">
-    <header>
-      <h2>
-        {{ map.name || t('noName') }}
-        <small>ID {{ map.id }}</small>
-      </h2>
-      <button
-        type="button"
-        class="tool"
-        :title="t('close')"
-        :aria-label="t('close')"
-        @click="dialog?.close()"
-      >
-        <span class="material-icons-round" aria-hidden="true">close</span>
-      </button>
-    </header>
-
+  <ViewerDialog :id="map.id" :name="map.name" @close="emit('close')">
     <div ref="stage" class="stage">
       <canvas
         v-show="state === 'ready'"
@@ -327,110 +298,37 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <footer v-if="state === 'ready'">
+    <template v-if="state === 'ready'" #footer>
       <p>
         {{ t('mapViewerHint') }}
         <template v-if="scene && scene.backgroundId === null">{{ t('mapNoBackground') }}</template>
       </p>
       <div class="tools">
-        <button
-          type="button"
-          class="tool"
-          :title="t('zoomOut')"
-          :aria-label="t('zoomOut')"
+        <ToolButton
+          icon="zoom_out"
+          :label="t('zoomOut')"
           :disabled="scale <= minScale"
           @click="zoomTo(scale / ZOOM_STEP)"
-        >
-          <span class="material-icons-round" aria-hidden="true">zoom_out</span>
-        </button>
-        <button
-          type="button"
-          class="tool"
-          :title="t('zoomIn')"
-          :aria-label="t('zoomIn')"
+        />
+        <ToolButton
+          icon="zoom_in"
+          :label="t('zoomIn')"
           :disabled="scale >= MAX_SCALE"
           @click="zoomTo(scale * ZOOM_STEP)"
-        >
-          <span class="material-icons-round" aria-hidden="true">zoom_in</span>
-        </button>
-        <button
+        />
+        <ToolButton
           v-if="scene?.animated"
-          type="button"
-          class="tool"
-          :title="playing ? t('pauseAnimation') : t('playAnimation')"
-          :aria-label="playing ? t('pauseAnimation') : t('playAnimation')"
+          :icon="playing ? 'pause' : 'play_arrow'"
+          :label="playing ? t('pauseAnimation') : t('playAnimation')"
           @click="playing = !playing"
-        >
-          <span class="material-icons-round" aria-hidden="true">
-            {{ playing ? 'pause' : 'play_arrow' }}
-          </span>
-        </button>
-        <button
-          type="button"
-          class="tool"
-          :title="t('saveImage')"
-          :aria-label="t('saveImage')"
-          :disabled="saving"
-          @click="save"
-        >
-          <span class="material-icons-round" aria-hidden="true">download</span>
-        </button>
+        />
+        <ToolButton icon="download" :label="t('saveImage')" :disabled="saving" @click="save" />
       </div>
-    </footer>
-  </dialog>
+    </template>
+  </ViewerDialog>
 </template>
 
 <style scoped>
-.viewer {
-  width: 100vw;
-  max-width: none;
-  height: 100dvh;
-  max-height: none;
-  padding: 0;
-  border: 0;
-  background: var(--ba-page);
-  color: var(--ba-ink);
-}
-
-.viewer[open] {
-  display: grid;
-  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
-}
-
-header,
-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 6px max(12px, env(safe-area-inset-right)) 6px max(12px, env(safe-area-inset-left));
-  background: var(--ba-nav);
-}
-
-header {
-  padding-top: max(6px, env(safe-area-inset-top));
-  border-bottom: 2px solid var(--ba-cyan);
-}
-
-footer {
-  padding-bottom: max(6px, env(safe-area-inset-bottom));
-  border-top: 2px solid var(--ba-cyan);
-}
-
-h2 {
-  min-width: 0;
-  margin: 0;
-  font-size: 1.1rem;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-}
-
-small {
-  color: var(--ba-muted);
-  font-size: 0.8rem;
-  white-space: nowrap;
-}
-
 p {
   margin: 0;
   color: var(--ba-muted);
@@ -441,6 +339,7 @@ p {
 .stage {
   display: grid;
   place-items: center;
+  height: 100%;
   overflow: hidden;
 }
 
@@ -469,27 +368,5 @@ canvas:focus-visible {
   display: flex;
   flex: none;
   gap: 4px;
-}
-
-.tool {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: var(--ba-pale);
-  font-size: 1.5rem;
-  cursor: pointer;
-}
-
-.tool:hover {
-  filter: brightness(1.05);
-}
-
-.tool:disabled {
-  opacity: 0.45;
-  cursor: default;
 }
 </style>

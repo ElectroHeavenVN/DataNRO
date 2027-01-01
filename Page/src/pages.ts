@@ -26,6 +26,6 @@ export const PAGES: readonly PageInfo[] = [
     descriptionKey: 'homeItemOptions',
   },
   { id: 'npcs', labelKey: 'npcs', component: NpcsPage },
-  { id: 'mobs', labelKey: 'monsters', component: MonstersPage },
+  { id: 'mobs', labelKey: 'monsters', component: MonstersPage, descriptionKey: 'homeMonsters' },
   { id: 'maps', labelKey: 'maps', component: MapsPage, descriptionKey: 'homeMaps' },
 ]
