@@ -1,0 +1,290 @@
+/*
+ * Blue Archive look, adapted from https://github.com/Tommhy0/ba-frontend-style
+ * (MIT, see assets/ba/LICENSE).
+ */
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --ba-navy: #2d4c72;
+  --ba-ink: #2d4664;
+  --ba-muted: #4c5866;
+  --ba-cyan: #72daff;
+  --ba-pale: #eaf4ff;
+  --ba-yellow: #ffd340;
+  --ba-line: #c5d8e5;
+  --ba-paper: #fff;
+  --ba-inset: #eef5fa;
+  --ba-field: #f3f8fc;
+  --ba-page: #eaf4fb;
+  --ba-link: #0b6fa4;
+  --ba-nav: #fff;
+  --ba-shadow: #2d4c7233;
+  --ba-error: #a33b3b;
+  --ba-bg-opacity: 0.55;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --ba-navy: #0d2036;
+  --ba-ink: #e4f0fb;
+  --ba-muted: #a9bfd3;
+  --ba-pale: #28435f;
+  --ba-line: #36536f;
+  --ba-paper: #172a40;
+  --ba-inset: #203750;
+  --ba-field: #10202f;
+  --ba-page: #0a1624;
+  --ba-link: #8be0ff;
+  --ba-nav: #122740;
+  --ba-shadow: #00000059;
+  --ba-error: #ff9c9c;
+  --ba-bg-opacity: 0.22;
+}
+
+:root {
+  --ba-on-bright: #2d4664;
+  --ba-nav-height: 66px;
+  --ba-press: 167ms cubic-bezier(0.42, 0.34, 0.12, 1);
+  font-family: 'Nunito', system-ui, sans-serif;
+  line-height: 1.5;
+  color: var(--ba-ink);
+  background-color: var(--ba-page);
+  -webkit-text-size-adjust: 100%;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: var(--ba-link);
+}
+
+:focus-visible {
+  outline: 3px solid var(--ba-link);
+  outline-offset: 2px;
+}
+
+.bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  opacity: var(--ba-bg-opacity);
+  background: url('/bgHorizontal.png') center / cover;
+}
+
+@media (max-width: 600px) {
+  .bg {
+    background-image: url('/bgVertical.png');
+  }
+}
+
+/* Fixed box, so the ligature text cannot break the layout before the font loads. */
+.material-icons-round {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  overflow: hidden;
+}
+
+/* ---------- Surfaces ---------- */
+
+.ba-panel {
+  background: var(--ba-paper);
+  border: 1px solid var(--ba-line);
+  border-radius: 7px;
+  box-shadow: 0 3px 9px var(--ba-shadow);
+}
+
+/* Data card: flat surface with a cyan left edge. */
+.ba-row {
+  min-width: 0;
+  background: var(--ba-paper);
+  border-left: 6px solid var(--ba-cyan);
+  border-radius: 4px;
+  box-shadow: 0 3px 3px var(--ba-shadow);
+}
+
+.ba-tag {
+  display: inline-block;
+  padding: 0.1rem 0.55rem;
+  border-radius: 3px;
+  background: var(--ba-pale);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ---------- Buttons ---------- */
+
+.ba-button {
+  --ba-fill: var(--ba-cyan);
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.5rem 1.4rem;
+  border: 0;
+  background: none;
+  color: var(--ba-on-bright);
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform var(--ba-press);
+}
+
+/* Only the background is slanted; text and icons stay upright. */
+.ba-button::before,
+.ba-button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 4px;
+  transform: skewX(-10deg);
+}
+
+.ba-button::before {
+  background: var(--ba-fill);
+  box-shadow: 0 3px 5px var(--ba-shadow);
+}
+
+.ba-button::after {
+  background: linear-gradient(120deg, transparent 56%, #ffffff35 56% 75%, transparent 75%);
+}
+
+[data-theme='dark'] .ba-button--pale::after {
+  opacity: 0.35;
+}
+
+.ba-button:hover::before {
+  filter: brightness(1.05);
+}
+
+.ba-button:active {
+  transform: scale(0.95);
+}
+
+.ba-button--pale {
+  --ba-fill: var(--ba-pale);
+  color: var(--ba-ink);
+}
+
+.ba-button--icon {
+  padding: 0;
+  font-size: 1.25rem;
+}
+
+/* ---------- Form fields ---------- */
+
+.ba-input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 46px;
+  padding: 0 0.8rem;
+  border: 1px solid var(--ba-line);
+  border-radius: 4px;
+  background: var(--ba-field);
+  /* Below 16px, iOS zooms the page when the field gets focus. */
+  font-size: 1rem;
+}
+
+/* ---------- Segmented radio group ---------- */
+
+.ba-segment {
+  display: flex;
+  gap: 2px;
+  margin: 0;
+  padding: 3px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--ba-inset);
+}
+
+.ba-segment label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 1 0 auto;
+  min-height: 40px;
+  padding: 0 0.8rem;
+  border-radius: 6px;
+  color: var(--ba-muted);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ba-segment input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.ba-segment label:has(input:checked) {
+  background: var(--ba-cyan);
+  color: var(--ba-on-bright);
+  box-shadow: 0 2px 4px var(--ba-shadow);
+}
+
+.ba-segment label:has(input:focus-visible) {
+  outline: 3px solid var(--ba-link);
+  outline-offset: 1px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .ba-segment label {
+    padding: 0 0.45rem;
+    font-size: 0.875rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--ba-line);
+  border-radius: 4px;
+}
