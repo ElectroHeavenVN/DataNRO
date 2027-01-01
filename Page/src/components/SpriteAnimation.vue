@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, useTemplateRef, watch } from 'vue'
 import { TICK_MS } from '../utils/gameImages'
-import { getFramesBox, paintFrame, type MonsterSprite } from '../utils/monsters/sprites'
+import { getFramesBox, paintFrame, type Sprite } from '../utils/sprites'
 
-/** How high flying monsters stay above their shadow, in game pixels. */
+/** How high flying characters stay above their shadow, in game pixels. */
 const FLYING_HEIGHT = 24
 
 const props = defineProps<{
-  sprite: MonsterSprite
+  sprite: Sprite
   /** The frame to show on every tick. Starts over at the end. */
   frames: readonly number[]
   /** Frames that must fit in the picture, so that its scale stays the same between actions. */

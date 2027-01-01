@@ -26,7 +26,7 @@ const props = withDefaults(
     placeholder: string
     jsonFileName: string
     /** Turn the parsed JSON file into the list of entries to show. */
-    transform: (raw: Raw) => T[]
+    transform: (raw: Raw, serverId: string) => T[]
     searchFields: (entry: T) => Array<string | number>
     /** Planet groups offered as a filter. Leave empty to hide the filter. */
     planets?: readonly Planet[]
@@ -147,7 +147,7 @@ async function load() {
     if (controller.signal.aborted) {
       return
     }
-    entries.value = props.transform(data)
+    entries.value = props.transform(data, selectedServerId.value)
     lastUpdatedRaw.value = rawDate
   } catch (err) {
     if (controller.signal.aborted) {

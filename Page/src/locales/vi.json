@@ -107,8 +107,6 @@
   "classMonkey": "Biến khỉ",
   "typeBelts": "Đai lưng",
   "typeAuras": "Bóng mờ/hiệu ứng",
-  "comingSoon": "Sắp có",
-  "comingSoonDesc": "Trang này đang được làm lại.",
   "homeItems": "Tên, mô tả, hành tinh và sức mạnh yêu cầu",
   "homeSkills": "Chỉ số của từng cấp kỹ năng",
   "homeItemOptions": "Các dòng chỉ số trên trang bị",
@@ -160,5 +158,13 @@
   "actionDie": "Gục",
   "form": "Dạng",
   "formNumber": "Dạng {number}",
-  "saveFrame": "Lưu khung hình này"
+  "saveFrame": "Lưu khung hình này",
+  "searchNpc": "Tìm NPC",
+  "homeNpcs": "Hình NPC và ID đầu, thân, chân",
+  "viewNpc": "Xem NPC {name}",
+  "npcNoData": "Chưa có hình của NPC này.",
+  "partIds": "ID các phần ghép thành NPC",
+  "partHead": "Đầu",
+  "partBody": "Thân",
+  "partLegs": "Chân"
 }

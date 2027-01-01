@@ -107,8 +107,6 @@
   "classMonkey": "Monkey form",
   "typeBelts": "Belt",
   "typeAuras": "Aura/effect",
-  "comingSoon": "Coming soon",
-  "comingSoonDesc": "This page is being rebuilt.",
   "homeItems": "Names, descriptions, planets and required power",
   "homeSkills": "Stats for every skill level",
   "homeItemOptions": "Stat lines found on equipment",
@@ -160,5 +158,13 @@
   "actionDie": "Down",
   "form": "Form",
   "formNumber": "Form {number}",
-  "saveFrame": "Save this frame"
+  "saveFrame": "Save this frame",
+  "searchNpc": "Search NPC",
+  "homeNpcs": "Pictures of NPCs and their head, body and legs IDs",
+  "viewNpc": "View NPC {name}",
+  "npcNoData": "There is no picture of this NPC yet.",
+  "partIds": "IDs of the parts that make up the NPC",
+  "partHead": "Head",
+  "partBody": "Body",
+  "partLegs": "Legs"
 }

@@ -12,8 +12,8 @@ export interface PageInfo {
   id: PageId
   labelKey: string
   component: Component
-  /** Short description on the home page. Pages without one are not ready yet. */
-  descriptionKey?: string
+  /** Short description on the home page. */
+  descriptionKey: string
 }
 
 export const PAGES: readonly PageInfo[] = [
@@ -25,7 +25,7 @@ export const PAGES: readonly PageInfo[] = [
     component: ItemOptionsPage,
     descriptionKey: 'homeItemOptions',
   },
-  { id: 'npcs', labelKey: 'npcs', component: NpcsPage },
+  { id: 'npcs', labelKey: 'npcs', component: NpcsPage, descriptionKey: 'homeNpcs' },
   { id: 'mobs', labelKey: 'monsters', component: MonstersPage, descriptionKey: 'homeMonsters' },
   { id: 'maps', labelKey: 'maps', component: MapsPage, descriptionKey: 'homeMaps' },
 ]

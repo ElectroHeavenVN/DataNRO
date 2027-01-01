@@ -30,6 +30,20 @@ export interface MonsterTemplate {
   name: string
 }
 
+export interface NpcTemplate {
+  npcTemplateId: number
+  headId: number
+  bodyId: number
+  legId: number
+  name: string
+}
+
+/** A head, body or pair of legs in every pose. */
+export interface CharacterPart {
+  type: number
+  pi: Array<{ id: number; dx: number; dy: number }>
+}
+
 export interface ItemTemplate {
   isUpToUp: boolean
   id: number

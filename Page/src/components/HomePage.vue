@@ -5,24 +5,18 @@ import { buildHashRoute } from '../utils/hashRoute'
 import NavIcon from './NavIcon.vue'
 
 const { t } = useI18n()
-
-const readyPages = PAGES.filter((page) => page.descriptionKey)
-const pendingPages = PAGES.filter((page) => !page.descriptionKey)
 </script>
 
 <template>
   <div class="home">
     <h1 class="ba-panel">{{ t('plsSelectAPage') }}</h1>
-    <a v-for="page in readyPages" :key="page.id" class="card" :href="buildHashRoute(page.id)">
+    <a v-for="page in PAGES" :key="page.id" class="card" :href="buildHashRoute(page.id)">
       <NavIcon :name="page.id" />
       <span>
         <strong>{{ t(page.labelKey) }}</strong>
-        <small v-if="page.descriptionKey">{{ t(page.descriptionKey) }}</small>
+        <small>{{ t(page.descriptionKey) }}</small>
       </span>
     </a>
-    <p class="ba-panel">
-      {{ t('comingSoon') }}: {{ pendingPages.map((page) => t(page.labelKey)).join(', ') }}
-    </p>
   </div>
 </template>
 
@@ -34,18 +28,12 @@ const pendingPages = PAGES.filter((page) => !page.descriptionKey)
   margin: clamp(0px, 6vh, 60px) auto 0;
 }
 
-h1,
-p {
+h1 {
   justify-self: center;
   margin: 0;
   padding: 6px 18px;
   font-size: 1rem;
   text-align: center;
-}
-
-p {
-  color: var(--ba-muted);
-  font-size: 0.875rem;
 }
 
 .card {

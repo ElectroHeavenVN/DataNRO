@@ -16,7 +16,6 @@ const { t } = useI18n()
     <a
       v-for="page in PAGES"
       :key="page.id"
-      :class="{ pending: !page.descriptionKey }"
       :href="buildHashRoute(page.id, { server: currentServerParam })"
       :aria-current="currentPage === page.id ? 'page' : undefined"
     >
@@ -99,9 +98,5 @@ a[aria-current]::after {
   height: 3px;
   border-radius: 2px;
   background: var(--ba-yellow);
-}
-
-.pending:not([aria-current]) svg {
-  opacity: 0.5;
 }
 </style>

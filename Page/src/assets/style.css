@@ -254,6 +254,42 @@ a {
   outline-offset: 1px;
 }
 
+/* Lists of monsters and NPCs. */
+.sprite-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  gap: 14px;
+}
+
+.sprite-card {
+  display: grid;
+  grid-template: auto 1fr auto / minmax(0, 1fr);
+  gap: 8px;
+  padding: 10px 12px 12px 10px;
+}
+
+.sprite-card h2 {
+  min-width: 0;
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.sprite-card .info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (max-width: 480px) {
+  .sprite-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

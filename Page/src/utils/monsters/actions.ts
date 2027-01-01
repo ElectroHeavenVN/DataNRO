@@ -1,13 +1,5 @@
 import type { MonsterTemplate } from '../../types/data'
-import { getFramesBox, type MonsterSprite } from './sprites'
-
-/** Something a monster does, as the frame to show on every tick of the game. */
-export interface MonsterAction {
-  labelKey: string
-  /** Tells attacks of the same monster apart. */
-  number?: number
-  frames: number[]
-}
+import { getFramesBox, hold, type Sprite, type SpriteAction } from '../sprites'
 
 /** Which frames belong to which action. Actions without frames are left out. */
 interface FrameTable {
@@ -24,11 +16,6 @@ const NARROW_WIDTH = 30
 
 /** Ticks a monster stands still after an attack before the animation starts over. */
 const REST_TICKS = 16
-
-/** Show each frame for the given number of ticks. */
-function hold(ticks: number, ...frames: number[]): number[] {
-  return frames.flatMap((frame) => Array<number>(ticks).fill(frame))
-}
 
 const STAND = [...hold(8, 0), ...hold(4, 1)]
 
@@ -221,9 +208,9 @@ export function getMovementKind(type: number): MovementKind {
 /** List what a monster can do, using only the frames that it has. */
 export function getMonsterActions(
   monster: MonsterTemplate,
-  sprite: MonsterSprite,
+  sprite: Sprite,
   form: number,
-): MonsterAction[] {
+): SpriteAction[] {
   const table = getFrameTable(monster.mobTemplateId, form)
   const movement = getMovementKind(monster.type)
   const looks = sprite.frames.map((parts) => JSON.stringify(parts))
@@ -237,7 +224,7 @@ export function getMonsterActions(
     return kept.some((frame) => !standLooks.has(looks[frame])) ? kept : []
   }
 
-  const actions: MonsterAction[] = [{ labelKey: 'actionStand', frames: stand }]
+  const actions: SpriteAction[] = [{ labelKey: 'actionStand', frames: stand }]
 
   if (movement !== 'still') {
     const { left, right } = getFramesBox(sprite, [0])
