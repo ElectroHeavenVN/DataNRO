@@ -127,5 +127,19 @@
   "skillTypeRescue": "Trị thương",
   "skillTypeUseWithoutFocus": "Không cần mục tiêu",
   "skillTypeSpecial": "Skill 9",
-  "loadError": "Tải dữ liệu thất bại. Vui lòng thử lại."
+  "loadError": "Tải dữ liệu thất bại. Vui lòng thử lại.",
+  "searchMap": "Tìm map",
+  "homeMaps": "Ảnh từng map, có nền và nước chảy",
+  "mapHint": "Ảnh chưa có nhà cửa, cây cối, NPC và quái.",
+  "mapNoData": "Chưa có dữ liệu để vẽ map này.",
+  "mapSize": "Kích thước (số ô ngang × dọc)",
+  "viewMap": "Xem map {name}",
+  "mapViewerHint": "Kéo để di chuyển, chụm hoặc lăn chuột để phóng to.",
+  "mapNoBackground": "Chưa rõ nền của map này.",
+  "zoomIn": "Phóng to",
+  "zoomOut": "Thu nhỏ",
+  "playAnimation": "Phát chuyển động",
+  "pauseAnimation": "Dừng chuyển động",
+  "saveImage": "Lưu ảnh cả map",
+  "close": "Đóng"
 }

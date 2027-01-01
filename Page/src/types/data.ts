@@ -14,6 +14,11 @@ export interface DataEntry {
   icon?: number
 }
 
+export interface MapEntry {
+  id: number
+  name: string
+}
+
 export interface ItemTemplate {
   isUpToUp: boolean
   id: number

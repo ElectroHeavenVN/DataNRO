@@ -127,5 +127,19 @@
   "skillTypeRescue": "Healing",
   "skillTypeUseWithoutFocus": "No target needed",
   "skillTypeSpecial": "9th skill",
-  "loadError": "Failed to load data. Please try again."
+  "loadError": "Failed to load data. Please try again.",
+  "searchMap": "Search map",
+  "homeMaps": "A picture of every map, with background and flowing water",
+  "mapHint": "Pictures do not include buildings, trees, NPCs and monsters yet.",
+  "mapNoData": "There is no data to draw this map yet.",
+  "mapSize": "Size (tiles across × down)",
+  "viewMap": "View map {name}",
+  "mapViewerHint": "Drag to move, pinch or scroll to zoom.",
+  "mapNoBackground": "The background of this map is not known yet.",
+  "zoomIn": "Zoom in",
+  "zoomOut": "Zoom out",
+  "playAnimation": "Play animation",
+  "pauseAnimation": "Pause animation",
+  "saveImage": "Save the whole map",
+  "close": "Close"
 }
