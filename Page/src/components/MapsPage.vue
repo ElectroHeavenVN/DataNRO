@@ -99,6 +99,7 @@ onUnmounted(() => window.removeEventListener('hashchange', readRoute))
   margin: 0 0 12px;
   padding: 4px 12px;
   font-size: 0.875rem;
+  transform: skewX(-10deg);
 }
 
 .maps {

@@ -91,7 +91,7 @@ const stats = computed(() => {
         <legend>{{ t('level') }}</legend>
         <label v-for="(option, index) in skill.skills" :key="option.skillId">
           <input v-model="levelIndex" type="radio" :name="`level-${skill.id}`" :value="index" />
-          {{ option.point }}
+          <span>{{ option.point }}</span>
         </label>
       </fieldset>
 

@@ -196,11 +196,11 @@ onUnmounted(() => {
         <legend class="visually-hidden">{{ t('filterPlanet') }}</legend>
         <label>
           <input v-model="planet" type="radio" name="planet" value="" />
-          {{ t('all') }}
+          <span>{{ t('all') }}</span>
         </label>
         <label v-for="option in planets" :key="option">
           <input v-model="planet" type="radio" name="planet" :value="option" />
-          {{ t(PLANET_LABEL_KEYS[option]) }}
+          <span>{{ t(PLANET_LABEL_KEYS[option]) }}</span>
         </label>
       </fieldset>
       <output v-if="!hasError" class="count">

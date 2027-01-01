@@ -65,19 +65,27 @@ a:focus-visible {
   outline-offset: -3px;
 }
 
-svg {
+svg,
+img {
   flex: none;
   width: 32px;
   height: 32px;
   transition: transform var(--ba-press);
 }
 
+img {
+  object-fit: contain;
+}
+
 a:hover svg,
-a[aria-current] svg {
+a:hover img,
+a[aria-current] svg,
+a[aria-current] img {
   transform: translateY(-2px) scale(1.06);
 }
 
-a:active svg {
+a:active svg,
+a:active img {
   transform: scale(0.95);
 }
 

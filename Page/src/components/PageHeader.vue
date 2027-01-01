@@ -68,7 +68,6 @@ const { t } = useI18n()
   z-index: -1;
   width: min(420px, 100%);
   border-radius: inherit;
-  background: url('../assets/ba/top-menu-deco.png') left top / 420px auto no-repeat;
   mask: linear-gradient(135deg, #000 20%, transparent 65%);
 }
 

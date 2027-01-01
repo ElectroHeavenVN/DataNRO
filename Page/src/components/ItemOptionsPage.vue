@@ -52,6 +52,7 @@ function splitName(name: string): string[] {
   border-radius: 4px;
   background: var(--ba-paper);
   font-size: 0.875rem;
+  transform: skewX(-10deg);
 }
 
 .options {

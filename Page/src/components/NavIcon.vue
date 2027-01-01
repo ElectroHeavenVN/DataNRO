@@ -1,16 +1,23 @@
 <script setup lang="ts">
-import { useId } from 'vue'
+import { computed } from 'vue'
 import type { PageId } from '../pages'
 
-defineProps<{
+const props = defineProps<{
   name: PageId
 }>()
 
-const fill = `nav-icon-${useId()}`
+const iconUrls = import.meta.glob('../assets/nav-icons/*.png', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+}) as Record<string, string>
+
+const iconUrl = computed(() => iconUrls[`../assets/nav-icons/${props.name}.png`])
 </script>
 
 <template>
-  <svg viewBox="0 0 64 64" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">
+  <img :src="iconUrl" :alt="name" />
+  <!-- <svg viewBox="0 0 64 64" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">
     <linearGradient :id="fill" x2=".85" y2="1">
       <stop stop-color="#a2efff" />
       <stop offset="1" stop-color="#36b7ed" />
@@ -55,5 +62,5 @@ const fill = `nav-icon-${useId()}`
         <path d="M46 20c0 6-7 14-7 14s-7-8-7-14a7 7 0 0 1 14 0z" fill="#ffd340" />
       </template>
     </g>
-  </svg>
+  </svg> -->
 </template>

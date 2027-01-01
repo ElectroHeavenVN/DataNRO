@@ -57,8 +57,7 @@ onUnmounted(() => window.removeEventListener('hashchange', syncCurrentPage))
 <template>
   <header>
     <a class="brand" href="#/" :aria-label="t('goBackToHomepage')">
-      <img :src="theme === 'light' ? logoLight : logoDark" alt="DataNRO" width="80" height="40" />
-      <span>by ElectroHeavenVN</span>
+      <img :src="theme === 'light' ? logoLight : logoDark" alt="DataNRO" height="60" />
     </a>
     <div class="actions">
       <button

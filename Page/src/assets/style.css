@@ -111,6 +111,18 @@ a {
   box-shadow: 0 3px 9px var(--ba-shadow);
 }
 
+.ba-panel-label {
+  transform: skewX(-15deg);
+  justify-self: center;
+  margin: 0;
+  padding: 0px 18px;
+  text-align: center;
+}
+
+.ba-panel-label>* {
+  transform: skewX(15deg);
+}
+
 /* Data card: flat surface with a cyan left edge. */
 .ba-row {
   min-width: 0;
@@ -128,6 +140,7 @@ a {
   font-size: 0.75rem;
   font-weight: 700;
   white-space: nowrap;
+  transform: skewX(-10deg);
 }
 
 /* ---------- Buttons ---------- */
@@ -307,6 +320,7 @@ a {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   *,
   *::before,
   *::after {
@@ -323,4 +337,13 @@ a {
 *::-webkit-scrollbar-thumb {
   background-color: var(--ba-line);
   border-radius: 4px;
+}
+
+
+fieldset:not(.levels) {
+  transform: skewX(-10deg);
+}
+
+fieldset:not(.levels) span {
+  transform: skewX(10deg);
 }

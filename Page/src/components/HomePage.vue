@@ -9,7 +9,9 @@ const { t } = useI18n()
 
 <template>
   <div class="home">
-    <h1 class="ba-panel">{{ t('plsSelectAPage') }}</h1>
+    <div class="ba-panel ba-panel-label">
+      <h1>{{ t('plsSelectAPage') }}</h1>
+    </div>
     <a v-for="page in PAGES" :key="page.id" class="card" :href="buildHashRoute(page.id)">
       <NavIcon :name="page.id" />
       <span>
@@ -87,10 +89,15 @@ h1 {
   transform: scale(0.97);
 }
 
-.card svg {
+.card svg,
+.card img {
   flex: none;
   width: 54px;
   height: 54px;
+}
+
+.card img {
+  object-fit: contain;
 }
 
 strong,

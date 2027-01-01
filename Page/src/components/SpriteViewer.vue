@@ -122,14 +122,14 @@ async function save() {
           <legend class="visually-hidden">{{ t('form') }}</legend>
           <label v-for="number in formCount" :key="number">
             <input v-model="form" type="radio" name="form" :value="number - 1" />
-            {{ t('formNumber', { number }) }}
+            <span>{{ t('formNumber', { number }) }}</span>
           </label>
         </fieldset>
         <fieldset v-if="actions.length > 1" class="ba-segment">
           <legend class="visually-hidden">{{ t('action') }}</legend>
           <label v-for="(action, index) in actions" :key="index">
             <input v-model="actionIndex" type="radio" name="action" :value="index" />
-            {{ t(action.labelKey) }} {{ action.number }}
+            <span>{{ t(action.labelKey) }} {{ action.number }}</span>
           </label>
         </fieldset>
       </div>
