@@ -3,7 +3,13 @@ import { computed, onMounted, onUnmounted, ref, shallowRef, useTemplateRef } fro
 import { useI18n } from 'vue-i18n'
 import type { MapEntry } from '../types/data'
 import { TICK_MS, downloadCanvas } from '../utils/gameImages'
-import { loadMapScene, paintMapScene, paintWholeMap, type MapScene } from '../utils/maps/scene'
+import {
+  MapPainter,
+  getMovingFrame,
+  loadMapScene,
+  paintWholeMap,
+  type MapScene,
+} from '../utils/maps/scene'
 import LoadingPage from './LoadingPage.vue'
 import ToolButton from './ToolButton.vue'
 import ViewerDialog from './ViewerDialog.vue'
@@ -99,11 +105,12 @@ function resetView() {
 
 // ---------- Painting ----------
 
+let painter: MapPainter | undefined
 let needsPaint = true
 let animationFrame = 0
 let lastTime = 0
 let elapsed = 0
-let paintedTick = -1
+let paintedFrame = -1
 
 function paint(time: number) {
   animationFrame = requestAnimationFrame(paint)
@@ -115,10 +122,11 @@ function paint(time: number) {
 
   const tick = Math.floor(elapsed / TICK_MS)
   const ctx = canvas.value?.getContext('2d')
-  if (!scene.value || !ctx || !canvas.value) {
+  if (!scene.value || !painter || !ctx || !canvas.value) {
     return
   }
-  if (!needsPaint && !(scene.value.animated && tick !== paintedTick)) {
+  const movingFrame = getMovingFrame(scene.value, tick)
+  if (!needsPaint && movingFrame === paintedFrame) {
     return
   }
 
@@ -129,15 +137,13 @@ function paint(time: number) {
     canvas.value.width = width
     canvas.value.height = height
   }
-  paintMapScene(
+  needsPaint = painter.paint(
     ctx,
-    scene.value,
     { ...camera.value, ...view.value },
     scale.value * pixelRatio,
     tick,
   )
-  needsPaint = false
-  paintedTick = tick
+  paintedFrame = movingFrame
 }
 
 // ---------- Dragging, pinching, wheel and keyboard ----------
@@ -246,6 +252,7 @@ async function load() {
   state.value = 'loading'
   try {
     scene.value = await loadMapScene(props.map.id, props.backgroundId)
+    painter = scene.value ? new MapPainter(scene.value) : undefined
     state.value = scene.value ? 'ready' : 'missing'
     measureStage()
     resetView()
@@ -269,6 +276,7 @@ onMounted(() => {
 onUnmounted(() => {
   resizeObserver?.disconnect()
   cancelAnimationFrame(animationFrame)
+  painter?.clear()
 })
 </script>
 

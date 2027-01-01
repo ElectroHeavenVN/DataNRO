@@ -5,7 +5,13 @@ import {
   parseBackgroundId,
   type BackgroundLayout,
 } from './backgrounds'
-import { getResourceUrl, loadResource, readEdgeColor, type GameImage } from '../gameImages'
+import {
+  IMAGE_ZOOM,
+  getResourceUrl,
+  loadResource,
+  readEdgeColor,
+  type GameImage,
+} from '../gameImages'
 
 export const TILE_SIZE = 24
 
@@ -264,11 +270,16 @@ export function loadMapScene(mapId: number, backgroundId = ''): Promise<MapScene
   return promise
 }
 
-/** Paints in game pixels, rounded to canvas pixels so that no seams show between tiles. */
+/**
+ * Paints in game pixels, rounded to canvas pixels so that no seams show between tiles.
+ * The origin is the canvas pixel of the whole picture that the canvas starts at.
+ */
 class Painter {
   constructor(
     readonly ctx: CanvasRenderingContext2D,
     private readonly scale: number,
+    private readonly originX = 0,
+    private readonly originY = 0,
   ) {}
 
   fill(color: string, x: number, y: number, width: number, height: number) {
@@ -301,12 +312,12 @@ class Painter {
   }
 
   private round(x: number, y: number, width: number, height: number) {
-    const { scale } = this
+    const { scale, originX, originY } = this
     return [
-      Math.round(x * scale),
-      Math.round(y * scale),
-      Math.round((x + width) * scale),
-      Math.round((y + height) * scale),
+      Math.round(x * scale) - originX,
+      Math.round(y * scale) - originY,
+      Math.round((x + width) * scale) - originX,
+      Math.round((y + height) * scale) - originY,
     ] as const
   }
 }
@@ -384,74 +395,257 @@ function paintBackground(
   }
 }
 
-function paintTiles(painter: Painter, scene: MapScene, view: MapView, tick: number) {
-  const { columns, rows, tiles, flags } = scene
-  const firstColumn = Math.max(1, Math.floor(view.x / TILE_SIZE))
-  const lastColumn = Math.min(columns - 2, Math.floor((view.x + view.width) / TILE_SIZE))
-  const firstRow = Math.max(0, Math.floor(view.y / TILE_SIZE))
-  // One more row, because water reaches half a tile above its own.
-  const lastRow = Math.min(rows - 1, Math.floor((view.y + view.height) / TILE_SIZE) + 1)
-  const waterfallFrame = (tick % 8) >> 1
-  const waterFrame = (tick % 8) >> 2
+/** Columns and rows, both ends included. */
+interface TileRange {
+  firstColumn: number
+  lastColumn: number
+  firstRow: number
+  lastRow: number
+}
 
-  for (let row = firstRow; row <= lastRow; row++) {
-    for (let column = firstColumn; column <= lastColumn; column++) {
-      const index = row * columns + column
-      const flag = flags[index] ?? 0
-      if (flag & HIDDEN) {
+function getTileRange(scene: MapScene, view: MapView): TileRange {
+  return {
+    firstColumn: Math.max(1, Math.floor(view.x / TILE_SIZE)),
+    lastColumn: Math.min(scene.columns - 2, Math.floor((view.x + view.width) / TILE_SIZE)),
+    firstRow: Math.max(0, Math.floor(view.y / TILE_SIZE)),
+    // One more row, because water reaches half a tile above its own.
+    lastRow: Math.min(scene.rows - 1, Math.floor((view.y + view.height) / TILE_SIZE) + 1),
+  }
+}
+
+/** Paint everything but the water. */
+function paintGround(painter: Painter, scene: MapScene, range: TileRange) {
+  for (let row = range.firstRow; row <= range.lastRow; row++) {
+    for (let column = range.firstColumn; column <= range.lastColumn; column++) {
+      const index = row * scene.columns + column
+      const flag = scene.flags[index] ?? 0
+      const image = scene.tileImages.get(scene.tiles[index] ?? 0)
+      if (!image || flag & (HIDDEN | WATERFALL | WATERFALL_TOP)) {
         continue
       }
-      const x = column * TILE_SIZE - view.x
-      const y = row * TILE_SIZE - view.y
-      if (flag & WATERFALL) {
-        if (scene.waterfall) {
-          painter.frame(scene.waterfall, waterfallFrame, x, y)
-        }
-      } else if (flag & WATERFALL_TOP) {
-        if (scene.waterfallTop) {
-          painter.frame(scene.waterfallTop, waterfallFrame, x, y)
-        }
-      } else {
-        const image = scene.tileImages.get(tiles[index] ?? 0)
-        if (image) {
-          painter.image(image, x, y)
-          if (flag & LOWERED) {
-            painter.image(image, x, y + 1)
-          }
-        }
-      }
-    }
-  }
-
-  const { water } = scene
-  if (!water) {
-    return
-  }
-  for (let row = firstRow; row <= lastRow; row++) {
-    for (let column = firstColumn; column <= lastColumn; column++) {
-      if ((flags[row * columns + column] ?? 0) & WATER_SURFACE) {
-        const x = column * TILE_SIZE - view.x
-        painter.frame(water, waterFrame, x, (row - 0.5) * TILE_SIZE - view.y)
+      const x = column * TILE_SIZE
+      const y = row * TILE_SIZE
+      painter.image(image, x, y)
+      if (flag & LOWERED) {
+        painter.image(image, x, y + 1)
       }
     }
   }
 }
 
-/** Paint the part of a map seen by the camera. `scale` is canvas pixels per game pixel. */
-export function paintMapScene(
-  ctx: CanvasRenderingContext2D,
-  scene: MapScene,
-  view: MapView,
-  scale: number,
-  tick = 0,
-) {
-  const painter = new Painter(ctx, scale)
-  ctx.imageSmoothingQuality = 'high'
+function getWaterfallFrame(tick: number): number {
+  return (tick % 8) >> 1
+}
+
+function getWaterFrame(tick: number): number {
+  return (tick % 8) >> 2
+}
+
+function paintWater(painter: Painter, scene: MapScene, range: TileRange, tick: number) {
+  const { water, waterfall, waterfallTop } = scene
+  if (!water && !waterfall && !waterfallTop) {
+    return
+  }
+  const surface: [x: number, y: number][] = []
+  for (let row = range.firstRow; row <= range.lastRow; row++) {
+    for (let column = range.firstColumn; column <= range.lastColumn; column++) {
+      const flag = scene.flags[row * scene.columns + column] ?? 0
+      const x = column * TILE_SIZE
+      const y = row * TILE_SIZE
+      if (!(flag & HIDDEN)) {
+        const image = flag & WATERFALL ? waterfall : flag & WATERFALL_TOP ? waterfallTop : null
+        if (image) {
+          painter.frame(image, getWaterfallFrame(tick), x, y)
+        }
+      }
+      if (flag & WATER_SURFACE) {
+        surface.push([x, y - TILE_SIZE / 2])
+      }
+    }
+  }
+  if (water) {
+    // In front of the waterfalls.
+    for (const [x, y] of surface) {
+      painter.frame(water, getWaterFrame(tick), x, y)
+    }
+  }
+}
+
+/** Something that changes whenever the picture does while the camera stands still. */
+export function getMovingFrame(scene: MapScene, tick: number): number {
+  if (scene.background?.layout.drift) {
+    return tick
+  }
+  if (scene.waterfall || scene.waterfallTop) {
+    return getWaterfallFrame(tick)
+  }
+  return scene.water ? getWaterFrame(tick) : 0
+}
+
+/** Columns and rows of a chunk. */
+const CHUNK_TILES = 8
+const CHUNK_SIZE = CHUNK_TILES * TILE_SIZE
+/** Chunks out of sight are kept up to this size, to have them ready when moving back. */
+const MAX_CHUNK_PIXELS = 8_000_000
+/** Chunks to paint again per frame after zooming, so that no single frame takes long. */
+const SHARPENED_PER_FRAME = 2
+
+/** A square part of the ground, painted once to be used for many frames. */
+interface Chunk {
+  canvas: HTMLCanvasElement
+  scale: number
+}
+
+/**
+ * Paints the part of a map seen by the camera, again and again. The ground consists of
+ * hundreds of tiles, which is too much for a phone to paint for every frame, so it is
+ * painted in chunks that are kept.
+ */
+export class MapPainter {
+  /** The least recently used chunks come first. */
+  private readonly chunks = new Map<string, Chunk>()
+  private lastScale = 0
+
+  constructor(private readonly scene: MapScene) {}
+
+  /**
+   * `scale` is canvas pixels per game pixel. Returns whether the picture is still blurred
+   * from zooming, and needs to be painted again in the next frame.
+   */
+  paint(ctx: CanvasRenderingContext2D, view: MapView, scale: number, tick: number): boolean {
+    const { scene } = this
+    ctx.imageSmoothingQuality = 'high'
+    paintBehindGround(new Painter(ctx, scale), scene, view, tick)
+
+    const left = Math.round(view.x * scale)
+    const top = Math.round(view.y * scale)
+    const range = getTileRange(scene, view)
+    const painter = new Painter(ctx, scale, left, top)
+    let blurred = false
+    if (scale > IMAGE_ZOOM) {
+      // Only a few tiles are in sight, which takes less time than stretching chunks.
+      paintGround(painter, scene, range)
+    } else {
+      blurred = this.paintChunks(ctx, left, top, range, scale)
+    }
+    paintWater(painter, scene, range, tick)
+    return blurred
+  }
+
+  /** Give the memory back right away; some browsers take long to do so by themselves. */
+  clear() {
+    for (const key of this.chunks.keys()) {
+      this.drop(key)
+    }
+  }
+
+  private paintChunks(
+    ctx: CanvasRenderingContext2D,
+    left: number,
+    top: number,
+    range: TileRange,
+    scale: number,
+  ): boolean {
+    const zooming = scale !== this.lastScale
+    this.lastScale = scale
+    const visible = new Set<string>()
+    // Stretching a whole chunk in high quality takes longer than painting its tiles again.
+    ctx.imageSmoothingQuality = 'low'
+    let sharpened = 0
+    let blurred = false
+
+    const lastColumn = Math.floor(range.lastColumn / CHUNK_TILES)
+    const lastRow = Math.floor(range.lastRow / CHUNK_TILES)
+    for (let row = Math.floor(range.firstRow / CHUNK_TILES); row <= lastRow; row++) {
+      for (
+        let column = Math.floor(range.firstColumn / CHUNK_TILES);
+        column <= lastColumn;
+        column++
+      ) {
+        const key = `${column}:${row}`
+        let chunk = this.chunks.get(key)
+        if (chunk && chunk.scale !== scale) {
+          // While zooming, stretching the chunk is good enough.
+          if (!zooming && sharpened < SHARPENED_PER_FRAME) {
+            sharpened++
+            chunk = undefined
+          } else {
+            blurred = true
+          }
+        }
+        chunk ??= this.createChunk(column, row, scale)
+        this.chunks.delete(key)
+        this.chunks.set(key, chunk)
+        visible.add(key)
+
+        const x = Math.round(column * CHUNK_SIZE * scale)
+        const y = Math.round(row * CHUNK_SIZE * scale)
+        const width = Math.round((column + 1) * CHUNK_SIZE * scale) - x
+        const height = Math.round((row + 1) * CHUNK_SIZE * scale) - y
+        ctx.imageSmoothingEnabled = width !== chunk.canvas.width
+        ctx.drawImage(chunk.canvas, x - left, y - top, width, height)
+      }
+    }
+    ctx.imageSmoothingEnabled = true
+    ctx.imageSmoothingQuality = 'high'
+    this.dropUnused(visible)
+    return blurred
+  }
+
+  private createChunk(column: number, row: number, scale: number): Chunk {
+    const x = Math.round(column * CHUNK_SIZE * scale)
+    const y = Math.round(row * CHUNK_SIZE * scale)
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round((column + 1) * CHUNK_SIZE * scale) - x
+    canvas.height = Math.round((row + 1) * CHUNK_SIZE * scale) - y
+    const ctx = canvas.getContext('2d')
+    if (ctx) {
+      ctx.imageSmoothingQuality = 'high'
+      const { columns, rows } = this.scene
+      const firstColumn = column * CHUNK_TILES
+      const firstRow = row * CHUNK_TILES
+      paintGround(new Painter(ctx, scale, x, y), this.scene, {
+        firstColumn: Math.max(1, firstColumn),
+        lastColumn: Math.min(columns - 2, firstColumn + CHUNK_TILES - 1),
+        // Lowered tiles reach into the next row.
+        firstRow: Math.max(0, firstRow - 1),
+        lastRow: Math.min(rows - 1, firstRow + CHUNK_TILES - 1),
+      })
+    }
+    return { canvas, scale }
+  }
+
+  private dropUnused(visible: ReadonlySet<string>) {
+    let pixels = 0
+    for (const { canvas } of this.chunks.values()) {
+      pixels += canvas.width * canvas.height
+    }
+    for (const [key, { canvas }] of this.chunks) {
+      if (pixels <= MAX_CHUNK_PIXELS) {
+        return
+      }
+      if (!visible.has(key)) {
+        pixels -= canvas.width * canvas.height
+        this.drop(key)
+      }
+    }
+  }
+
+  private drop(key: string) {
+    const chunk = this.chunks.get(key)
+    if (chunk) {
+      chunk.canvas.width = 0
+      chunk.canvas.height = 0
+      this.chunks.delete(key)
+    }
+  }
+}
+
+function paintBehindGround(painter: Painter, scene: MapScene, view: MapView, tick: number) {
   painter.fill(scene.solidColor, 0, 0, view.width, view.height)
   if (scene.background) {
     paintBackground(painter, scene.background, scene, view, tick)
   }
-  paintTiles(painter, scene, view, tick)
 }
 
 /** Paint the whole map into a new canvas. */
@@ -461,8 +655,13 @@ export function paintWholeMap(scene: MapScene, scale: number): HTMLCanvasElement
   canvas.height = Math.round(scene.height * scale)
   const ctx = canvas.getContext('2d')
   if (ctx) {
-    const { left: x, width, height } = scene
-    paintMapScene(ctx, scene, { x, y: 0, width, height }, scale)
+    ctx.imageSmoothingQuality = 'high'
+    const view = { x: scene.left, y: 0, width: scene.width, height: scene.height }
+    paintBehindGround(new Painter(ctx, scale), scene, view, 0)
+    const painter = new Painter(ctx, scale, Math.round(view.x * scale))
+    const range = getTileRange(scene, view)
+    paintGround(painter, scene, range)
+    paintWater(painter, scene, range, 0)
   }
   return canvas
 }
