@@ -95,7 +95,7 @@ jobs:
       - name: Split BigIcons
         run: |
           npm install --prefix /tmp/split-icons --no-audit --no-fund sharp
-          SHARP_PATH=/tmp/split-icons/node_modules/sharp node .github/scripts/split-big-icons.mjs Page/public/TeaMobi
+          SHARP_PATH=/tmp/split-icons/node_modules/sharp node .github/scripts/split-big-icons.mjs --overwrite Page/public/TeaMobi
           rm -rf /tmp/split-icons
 
       - name: Install dependencies
